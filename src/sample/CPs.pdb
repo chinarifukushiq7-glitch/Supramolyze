@@ -1,0 +1,23 @@
+REMARK  Sample critical points (generated)
+HETATM    1  CP  CPS     1      -1.890   0.090   0.000  1.00  0.00          He
+HETATM    2  CP  CPS     1      -2.480   1.150   0.000  1.00  0.00          He
+HETATM    3  CP  CPS     1      -0.560  -0.020   0.000  1.00  0.00          He
+HETATM    4  CP  CPS     1      -2.470  -0.830   0.000  1.00  0.00          He
+HETATM    5  CP  CPS     1      -0.180   0.900   0.000  1.00  0.00          He
+HETATM    6  CP  CPS     1       1.890  -0.090   0.000  1.00  0.00          He
+HETATM    7  CP  CPS     1       2.480  -1.150   0.000  1.00  0.00          He
+HETATM    8  CP  CPS     1       0.560   0.020   0.000  1.00  0.00          He
+HETATM    9  CP  CPS     1       2.470   0.830   0.000  1.00  0.00          He
+HETATM   10  CP  CPS     1       0.180  -0.900   0.000  1.00  0.00          He
+HETATM   11  CP  CPS     1      -2.185   0.620   0.000  1.00  0.00          He
+HETATM   12  CP  CPS     1      -1.225   0.035   0.000  1.00  0.00          He
+HETATM   13  CP  CPS     1      -2.180  -0.370   0.000  1.00  0.00          He
+HETATM   14  CP  CPS     1      -0.370   0.440   0.000  1.00  0.00          He
+HETATM   15  CP  CPS     1       2.185  -0.620   0.000  1.00  0.00          He
+HETATM   16  CP  CPS     1       1.225  -0.035   0.000  1.00  0.00          He
+HETATM   17  CP  CPS     1       2.180   0.370   0.000  1.00  0.00          He
+HETATM   18  CP  CPS     1       0.370  -0.440   0.000  1.00  0.00          He
+HETATM   19  CP  CPS     1       1.150  -0.125   0.000  1.00  0.00          He
+HETATM   20  CP  CPS     1      -1.150   0.125   0.000  1.00  0.00          He
+HETATM   21  CP  CPS     1       0.000   0.000   0.000  1.00  0.00          He
+END

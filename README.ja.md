@@ -123,7 +123,7 @@ MIT License — [`LICENSE`](./LICENSE)。Copyright (c) 2026 Chinari Fukushi。
 
 ## 作者
 
-Chinari Fukushi — Inorganic Chemistry Laboratory, Tohoku University
+Chinari Fukushi
 
 ## 引用
 

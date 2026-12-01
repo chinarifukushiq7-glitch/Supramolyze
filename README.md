@@ -1,253 +1,175 @@
 # Supramolyze
 
-QTAIM / NCI 解析ビューア。
-Multiwfn の AIM 解析出力（`mol.pdb` / `CPs.pdb` / `paths.pdb` / `CPprop.txt`）を
-ブラウザ上で 3D 表示し、臨界点 (Critical Point, CP) をクリックして
-物性値をサイドバーに表示する、サーバー不要のビューアです。
+**English** | [日本語](./README.ja.md)
 
-Three.js + Vite + TypeScript で作られています。ビルド後は静的ファイルだけで動くため、
-サーバーは不要です（ブラウザだけで完結します）。
+A browser-based and desktop viewer for **QTAIM / NCI analysis** output from
+[Multiwfn](http://sobereva.com/multiwfn/). It renders the molecular structure,
+critical points and electron-density paths in 3D, draws NCI iso-surfaces from
+cube files, and plots the RDG scatter — all in one app, with no server required.
+
+Built with Three.js + Vite + TypeScript. A desktop build (Electron) is available
+for Windows and macOS.
+
+For a step-by-step beginner's guide, see [`GUIDE.md`](./GUIDE.md)
+([日本語](./GUIDE.ja.md)).
 
 ---
 
-## 1. 必要なもの
+## Features
 
-- **Node.js 18 以上**（推奨: 20 または 22）
-  - 確認: ターミナルで `node --version`
-  - 未インストールなら https://nodejs.org/ja から LTS 版を入れてください。
+- **3D viewer** for the molecule (`mol.pdb`), critical points (`CPs.pdb`) and
+  electron-density paths (`paths.pdb`), linked to `CPprop.txt`.
+- **Critical points** classified as NCP / BCP / RCP / CCP, with per-kind toggles,
+  colours, sizes and shapes.
+- **Click a CP** to show ρ(r), G(r), K(r), V(r), H(r), ∇²ρ(r) and the computed
+  **|V(r)|/G(r)** ratio. Single-click highlight vs. double-click selection.
+- **CP groups** (e.g. π–π, CH–π, H–H) with per-group appearance, range-based
+  bulk assignment, CSV / HTML export, and persistence across sessions.
+- **NCI iso-surface** from `func1.cub` / `func2.cub` (marching cubes), coloured
+  by sign(λ₂)ρ.
+- **RDG scatter plot** from Multiwfn `output.txt`, handling very large files.
+- **Switchable layout** (3D only / split / scatter only) with a draggable divider.
+- **Camera**: unrestricted trackball rotation, perspective / orthographic
+  projection, configurable lighting and depth fog.
+- **Image export**: PNG with an optional transparent background, plus a preview.
+- **Atom colour schemes** (GaussView / Mercury-Jmol / VMD) and per-element
+  colour & radius.
+- **Units**: energy densities in a.u. or kcal/mol.
+- **Session save / load** (all data, settings and groups in one JSON file).
+- **Bilingual UI** (English / Japanese).
 
-## 2. セットアップ（最初の 1 回だけ）
+---
 
-プロジェクトのフォルダ（この README がある場所）でターミナルを開き、次を実行します。
+## Requirements
+
+- **Node.js 18 or newer** (20 or 22 recommended). Check with `node --version`.
+  Install the LTS build from <https://nodejs.org/>.
+
+## Quick start (run in the browser)
 
 ```bash
-npm install
-```
-
-インターネット接続が必要です（Three.js と Vite をダウンロードします）。
-
-## 3. 開発サーバーを起動して表示する
-
-```bash
+npm install      # first time only (needs internet)
 npm run dev
 ```
 
-表示される `http://localhost:5173/` をブラウザで開きます。
+Open the printed URL (e.g. `http://localhost:5173/`) in a browser.
+To try it immediately, open the **New file** tab and click **Load sample data**.
 
-> まず動作確認したい場合は、左上の **New file** タブ →
-> 「**サンプルデータを読み込む**」ボタンを押してください。
-> 同梱のサンプル分子（ギ酸ダイマー）と CP が表示されます。
-
-## 4. 自分のデータを読み込む
-
-左上の **New file** タブを開き、次のどちらかで読み込みます。
-
-- フォルダごと選択（「フォルダを選択」ボタン）
-- ファイルを画面にドラッグ＆ドロップ
-
-対応ファイル（ファイル名で自動判別します）:
-
-| ファイル | 役割 |
-|---|---|
-| `mol.pdb`     | 分子構造（名前に `cps`/`path` を含まない `.pdb`） |
-| `CPs.pdb`     | 臨界点の座標（名前に `cps` を含む `.pdb`） |
-| `paths.pdb`   | 電子密度パス（名前に `path` を含む `.pdb`） |
-| `CPprop.txt`  | CP の物性値（`.txt`） |
-
-> **重要:** `CPs.pdb` の点の並び順が CP 番号（1, 2, 3, …）と
-> 一致している前提でリンクします（Multiwfn の標準出力はこの順序です）。
-
-> **paths.pdb について:** 電子密度パスは非常に多くの点（数万〜）で構成されます。
-> 本ビューアはパスを 1 本の線分群としてまとめて描画し、重くならないようにしています。
-> パスの区切りは PDB の残基番号（23〜26 桁目）・チェーン・`TER`/`END` 行で判定します
-> （Multiwfn の paths.pdb はパスごとに残基番号が変わる形式）。
-> `CONECT` 行がある場合はそれを優先します。
-
-## 5. 操作方法
-
-### マウス
-- **左ドラッグ** … 回転
-- **ホイールボタン・ドラッグ** … 平行移動
-- **ホイール回転** … ズーム
-- **CP を左クリック（シングル）** … その CP を **シアンの枠線でハイライト**し、
-  横に **CP 番号ラベル**を表示。情報を右サイドバーに表示。
-  （別の CP をクリックするとハイライトは移動、何もない所をクリックで解除）
-- **CP をダブルクリック** … その CP を **選択（黄色く発光・拡大）**して固定。
-  もう一度ダブルクリックで解除。シングルクリックのハイライトとは見た目が異なります。
-- **Escape** … 選択モードを抜ける
-
-### 選択した CP の書き出し
-サイドバー下部の「選択済み CP」から:
-- **CSV ダウンロード** … 表を CSV で保存（所属グループ列つき）
-- **HTML テーブル表示** … 新しいタブに表を表示
-- **選択クリア** … 全解除
-- 書き出し対象は「選択中の CP ＋ すべてのグループに登録された CP」です。
-
-### CP グループ（π–π、CH–π、H–H 相互作用などの分類）
-サイドバーの「CP グループ」から、CP を用途別にグループ分けできます。
-1. グループ名を入力して **作成**（例:「π–π相互作用」）
-2. **登録先** でそのグループを選ぶ
-3. 画面上で CP を **ダブルクリック**すると、そのグループに登録されます
-   （再ダブルクリックで解除）
-4. グループごとに **色・サイズ・形状**を個別設定でき、
-   登録された CP はその見た目で描画されます（通常の種別色より優先）
-5. グループ名の編集・削除も可能
-- 「登録先」を「（選択のみ / グループなし）」にすると、
-  ダブルクリックは通常の選択（書き出し用）になります。
-- 作成したグループは**ブラウザに保存**され、次回起動時も復元されます。
-
-### レイヤー表示（左上 **Layers** タブ）
-- 分子構造 / 密度パスの ON・OFF
-- CP 種別ごとの ON・OFF
-  - (3,-3) 原子核 Nuclear（紫）
-  - (3,-1) 結合 BCP（橙）
-  - (3,+1) 環 RCP（黄）
-  - (3,+3) ケージ CCP（緑）
-
-### CP 一覧 / 抽出（左上 **CP 一覧** タブ）
-- 全 CP を表で一覧。種別で絞り込み、ρ(r)・|V|/G・Laplacian・H(r) で並び替え。
-- 行をクリックするとその CP にカメラが注目します。
-- 数値範囲（例: |V|/G が 0〜1）に一致する CP を、指定グループへ一括登録できます。
-
-### ビューア下部のツールバー
-- **リセット** … 視点を初期化
-- **視点…** … 正面 / 背面 / 上面 / 底面 / 左 / 右
-- **計測** … 原子または CP を 2 つクリックして距離（Å）を表示（Esc で終了）
-- **PNG** … 現在の表示を高解像度 PNG で保存（論文・発表用）
-- **凡例** … 右下の凡例の表示 ON/OFF
-
-### ラベル常時表示・単位（**Layers** タブ）
-- CP 番号ラベルを**種別ごと**（NCP / BCP / RCP / CCP）に常時表示 ON/OFF
-- G/K/V/H の単位を a.u. ↔ kcal/mol で切替（ρ(r)・Laplacian は a.u. 固定）
-
-### 光源・フォグ（**Preferences** タブ）
-- **光源**: 「ライトをカメラに追従」で、回しても暗くならないように。環境光・キーライト・半球光の強さを調整可能。
-- **フォグ**: 遠い部分を背景色に溶かして奥行きを表現（濃さ調整可）。
-
-### 背景透過 PNG
-- ツールバーの **透過PNG** で、背景を透明にした PNG を書き出し（図の重ね合わせに便利）。
-  透過出力時はフォグが自動でオフになります。
-
-### NCI 等値面（func1.cub / func2.cub）
-Multiwfn の NCI 解析で出力した 2 つの cube（`func1.cub`=sign(λ₂)ρ、`func2.cub`=RDG）を読み込み、
-**RDG の等値面を 3D 構造に重ねて表示**します（VMD の代わり）。
-- **Layers** タブの「NCI 等値面」から 2 つの cube を選択 →「等値面を生成 / 更新」。
-- 等値面は RDG = s（既定 0.5）で生成し、各点を sign(λ₂)ρ で色付け（青＝引力的 / 緑＝vdW / 赤＝反発）。
-- 色スケール（既定 [-0.04,0.04]）、不透明度、解像度（間引き）、等値面 s を調整可。
-- cube は大きい（~25 MB）ため、**WebWorker で marching cubes 処理**します。
-- 等値面の表示 ON/OFF と不透明度は即時反映、s・色・解像度の変更は「生成 / 更新」で反映。
-
-### RDG 分散図（NCI 解析）
-Multiwfn の RDG 散布図データ（`output.txt`、各行 `x y z sign(λ₂)ρ RDG`）を読み込み、
-**横軸 sign(λ₂)ρ・縦軸 RDG の分散図**を描画します。
-- RDG 分散図パネルの「output.txt を読み込む」から読み込み（ファイル名に `output` を含む `.txt`）。
-- 大きなファイル（100 MB 超）でも固まらないよう、**WebWorker で解析＋表示範囲でクリップ＋サブサンプリング**します。
-- 点は sign(λ₂)ρ の値で色付け（青＝引力的 / 緑＝vdW / 赤＝反発）＋カラーバー。
-- 「⚙ 設定」で軸範囲・色スケール・点サイズ・最大プロット点数を変更可（既定: 横 [-0.05,0.05]、縦 [0,2]、色 [-0.04,0.04]、最大 20 万点）。
-- 「📷 PNG」で分散図を画像保存。
-
-### レイアウト切替（中央上部）
-3D ビューと RDG 分散図の配置を切り替えます: **3D のみ / 左右分割 / 上下分割 / 分散図のみ**。
-切替ボタンは常に表示されます。分割表示では**ペイン間の境界をドラッグ**して比率を自由に調整できます。
-
-### レンダリング（画像出力）タブ
-画像出力の設定を 1 か所にまとめたタブです。
-- **解像度倍率**: 1x / 2x / 4x（高精細）
-- **背景**: 不透明（背景色）/ 透過
-- **フォグを出力に反映**: ON/OFF（透過時は自動オフ）
-- **プレビュー生成**: 出力と同じ設定の画像をタブ内に表示（透過部分は市松模様で確認）
-- **ダウンロード**: 現在の設定で PNG を保存
-- 光源・フォグの「強さ」自体は **Preferences** タブで調整します。
-
-### セッション保存 / 読み込み（**New file** タブ）
-- 読み込んだ全ファイル・表示設定・CP グループを 1 つの .json に保存し、後で復元できます。
-
-### 言語切替（日本語 / English）
-タブ右端の **EN/日本語** ボタンで UI 言語を切り替えます（選択はブラウザに保存）。
-化学表記（BCP, ρ(r), |V|/G など）は両言語共通です。
-
-### 表示設定（左上 **Preferences** タブ）
-- 背景色
-- **投影方法**: 遠近法 (Perspective, 奥行きが出る) / 平行投影 (Orthographic)
-- **原子カラースキーム**: GaussView 風（既定・暗い炭素で視認性が高い）/ Mercury・Jmol 風 / VMD 標準
-- 材質: Opaque / Transparent / Diffuse（全体設定）
-- 材質の対象別指定: 分子 / NCP / BCP / RCP / CCP ごとに個別の材質を選択可（「全体に従う」で全体設定を使用）
-- 原子・結合・CP の半径（CP 半径は全体倍率）
-- **密度パス (paths.pdb)**: 色・不透明度
-  （※ 線の太さは WebGL の制限で 1px 固定です）
-- **臨界点ごとの表示**: NCP / BCP / RCP / CCP それぞれの
-  色・サイズ・形状（球 / 立方体 / 八面体 / ダイヤ）
-- 元素ごとの色
-
-## 6. サイドバーに表示される項目
-
-CP をクリックすると、以下が表示されます（単位は a.u.）。
-
-- Type（CP 番号ペアから種別名に変換）
-- Connection（原子核名、または結合している原子ペア）
-- Position (Å)
-- Density ρ(r)
-- Lagrangian kinetic energy G(r)
-- Hamiltonian kinetic energy K(r)
-- Potential energy density V(r)
-- Energy density H(r)
-- Laplacian ∇²ρ(r)
-- **|V(r)| / G(r)**（Espinosa 比。計算して表示）
-  - `> 2` 共有結合性、`< 1` 非共有結合性、`1〜2` 中間
-
-## 7. 配布用にビルドする（任意）
+## Build a static site (optional)
 
 ```bash
-npm run build
+npm run build    # outputs to dist/
+npm run preview  # preview the production build locally
 ```
 
-`dist/` に静的ファイルが出力されます。`dist/` の中身をそのまま
-任意の Web サーバーや静的ホスティングに置けば動きます。
-ローカルで確認するには:
+The contents of `dist/` are plain static files and can be hosted anywhere.
+
+---
+
+## Desktop app (Windows / macOS)
+
+Run as a native window, or build installers.
 
 ```bash
-npm run preview
+npm run electron:dev     # run the app in a desktop window (dev)
+npm run dist:win         # build Windows installers  -> release/
+npm run dist:mac         # build macOS installers (run on macOS)
+```
+
+Windows output: NSIS installer (`Setup.exe`), MSI (`.msi`), and a portable `.exe`.
+macOS output: `.dmg` and `.zip` (build on a Mac).
+
+Notes:
+- Builds are **unsigned**, so the first launch shows a SmartScreen (Windows) or
+  Gatekeeper (macOS) warning. For lab/internal use this is fine; on macOS use
+  right-click → Open the first time.
+- macOS installers can only be built on macOS.
+- If a Windows build fails to find an icon, place a `build/icon.ico` file.
+
+---
+
+## Loading your data
+
+Open the **New file** tab and either choose a folder or drag & drop the files.
+Files are detected by name:
+
+| File | Role |
+|---|---|
+| `mol.pdb`    | Molecular structure (a `.pdb` whose name has no `cps`/`path`) |
+| `CPs.pdb`    | Critical-point coordinates (name contains `cps`) |
+| `paths.pdb`  | Electron-density paths (name contains `path`) |
+| `CPprop.txt` | CP properties (`.txt`) |
+| `func1.cub` / `func2.cub` | NCI cubes: sign(λ₂)ρ and RDG |
+| `output.txt` | RDG scatter data (name contains `output`) |
+
+> The order of points in `CPs.pdb` is assumed to match the CP numbering
+> (1, 2, 3, …), which is how Multiwfn writes them.
+
+---
+
+## Controls
+
+| Action | Result |
+|---|---|
+| Left-drag | Rotate (trackball; unrestricted) |
+| Middle-button drag | Pan |
+| Wheel | Zoom |
+| Left-click a CP | Highlight it and show its properties in the sidebar |
+| Double-click a CP | Select / fix it (double-click again to clear) |
+| `Esc` | Exit select / measure mode |
+
+---
+
+## CP properties shown (a.u.)
+
+Type, connection, position (Å), ρ(r), Lagrangian G(r), Hamiltonian K(r),
+potential V(r), energy density H(r), Laplacian ∇²ρ(r), and the computed
+**|V(r)|/G(r)** ratio (> 2 covalent, < 1 noncovalent, 1–2 intermediate).
+
+---
+
+## Project layout
+
+```
+supramolyze/
+├─ index.html            UI layout
+├─ package.json          scripts & build config
+├─ vite.config.ts        Vite config (relative base, worker format)
+├─ electron/             desktop app (main / preload)
+├─ scripts/              sample-data generators
+└─ src/
+   ├─ main.ts            app wiring (files, tabs, selection, export)
+   ├─ viewer.ts          Three.js scene, controls, CP rendering, NCI surface
+   ├─ parseCPprop.ts     CPprop.txt parser
+   ├─ parsePdb.ts        PDB parser (CONECT + distance inference)
+   ├─ parseCube.ts       Gaussian cube parser
+   ├─ cubeWorker.ts      NCI iso-surface (marching cubes, WebWorker)
+   ├─ mcTables.ts        marching-cubes tables
+   ├─ rdgWorker.ts       RDG scatter parsing (WebWorker)
+   ├─ scatter.ts         RDG scatter rendering
+   ├─ cpTypes.ts         CP classification and colours
+   ├─ elements.ts        element colours & radii (colour schemes)
+   ├─ sidebar.ts         sidebar, CSV/HTML export, unit conversion
+   ├─ groups.ts          CP groups (state + localStorage)
+   ├─ i18n.ts            English / Japanese UI strings
+   ├─ types.ts           shared types
+   ├─ sample/            bundled sample data
+   └─ style.css          styles
 ```
 
 ---
 
-## ファイル構成
+## License
 
-```
-supramolyze/
-├─ index.html            画面レイアウト
-├─ package.json
-├─ tsconfig.json
-├─ vite.config.ts        Vite 設定（相対パス・Worker 設定）
-├─ electron/             デスクトップアプリ（Electron）
-│  ├─ main.cjs           メインプロセス（ウィンドウ生成）
-│  └─ preload.cjs        プリロード（最小権限）
-├─ scripts/              サンプルデータ生成スクリプト
-└─ src/
-   ├─ main.ts            全体の配線（ファイル読込・タブ・選択・書き出し）
-   ├─ viewer.ts          Three.js シーン・描画・マウス操作・CP 選択・NCI 等値面
-   ├─ parseCPprop.ts     CPprop.txt パーサ
-   ├─ parsePdb.ts        PDB パーサ（CONECT 対応＋距離推定）
-   ├─ parseCube.ts       Gaussian cube パーサ
-   ├─ cubeWorker.ts      NCI 等値面生成（marching cubes, WebWorker）
-   ├─ mcTables.ts        marching cubes ルックアップテーブル
-   ├─ rdgWorker.ts       RDG 分散図データ解析（WebWorker）
-   ├─ scatter.ts         RDG 分散図の描画
-   ├─ cpTypes.ts         CP 種別の分類と色
-   ├─ elements.ts        元素の色・半径（VMD 風）
-   ├─ sidebar.ts         サイドバー表示・CSV/HTML 書き出し・単位換算
-   ├─ groups.ts          CP グループの状態管理・localStorage 保存
-   ├─ types.ts           型定義
-   ├─ sample/            同梱サンプル (pdb / txt / cub、ビルド時に内蔵)
-   └─ style.css          スタイル
-```
+MIT License — see [`LICENSE`](./LICENSE). Copyright (c) 2026 Chinari Fukushi.
+All dependencies (Three.js, Vite, Electron, …) are MIT-style licensed.
 
-## デスクトップアプリ（ローカル版）
-ブラウザ不要のローカルアプリとして使う／配布する手順は **`DESKTOP.md`** を参照してください。
-Windows・macOS 両対応で、インストーラ（Windows: NSIS `Setup.exe` と `.msi`、macOS: `.dmg`）と
-ポータブル版（Windows: 単体 `.exe`、macOS: `.zip`）を作成できます（`npm run dist` ほか）。
-#   S u p r a m o l y z e  
- #   S u p r a m o l y z e  
- #   S u p r a m o l y z e  
- #   S u p r a m o l y z e  
- 
+## Author
+
+Chinari Fukushi — Inorganic Chemistry Laboratory, Tohoku University
+
+## Citation
+
+If you use this software in research, please cite it using
+[`CITATION.cff`](./CITATION.cff). Please also cite **Multiwfn** per its own
+citation policy when you use its analysis output.

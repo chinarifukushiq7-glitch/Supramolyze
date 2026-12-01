@@ -1,282 +1,239 @@
-# Supramolyze 操作ガイド（はじめての方へ）
+# Supramolyze — Getting started guide
 
-このガイドは、**手元に計算結果と `supramolyze.zip` だけがある状態**から、
-ビューアを起動して使えるようになるまでを、順を追って説明します。
-プログラミングや Web ツールの経験は不要です。上から順に進めてください。
+**English** | [日本語](./GUIDE.ja.md)
 
-（インストールの詳しい手順は `README.md` にもあります。本ガイドは
-「何をする道具で、どう操作するか」を中心に説明します。）
+This guide walks you from a fresh copy of the project to running the viewer and
+using its main features. No programming or web-tooling experience is required —
+just follow the steps in order.
 
 ---
 
-## 0. このツールは何をするもの？
+## 0. What this tool does
 
-Multiwfn で行った AIM（QTAIM）解析の結果を、**ブラウザの画面上で立体的に見る**
-ための道具です。次の 4 つのファイルを読み込みます。
+Supramolyze lets you view **QTAIM (AIM) analysis** results from Multiwfn in 3D.
+It reads these files:
 
-| ファイル | 中身 |
+| File | Contents |
 |---|---|
-| `mol.pdb`     | 分子の構造（原子の位置） |
-| `CPs.pdb`     | 臨界点 (CP) の位置 |
-| `paths.pdb`   | 電子密度のパス（結合経路など） |
-| `CPprop.txt`  | 各 CP の物性値（ρ(r) などの数値） |
+| `mol.pdb`    | Molecular structure (atom positions) |
+| `CPs.pdb`    | Critical-point (CP) positions |
+| `paths.pdb`  | Electron-density paths (bond paths, etc.) |
+| `CPprop.txt` | Properties of each CP (ρ(r), etc.) |
 
-画面上で分子と CP を回したり拡大したりしながら、CP をクリックして
-数値を確認したり、相互作用の種類ごとに色分けしたりできます。
+You can rotate and zoom the molecule and CPs, click a CP to read its numbers,
+and colour-code CPs by interaction type.
 
-> **用語の最低限メモ**
-> - **CP（臨界点）**: 電子密度の勾配がゼロになる点。4 種類あります。
->   - **NCP (3,-3)**: 原子核の位置
->   - **BCP (3,-1)**: 2 原子間の結合臨界点
->   - **RCP (3,+1)**: 環の中心（環臨界点）
->   - **CCP (3,+3)**: かご状構造の中心（ケージ臨界点）
-> - **ρ(r)**: その点の電子密度
-> - **|V(r)|/G(r)**: 結合の性質の目安（> 2 で共有結合性、< 1 で非共有結合性、
->   その間は中間的）。このツールが自動計算します。
+> **Quick terminology**
+> - **CP (critical point)**: a point where the density gradient is zero. Four kinds:
+>   - **NCP (3,-3)**: at a nucleus
+>   - **BCP (3,-1)**: bond critical point between two atoms
+>   - **RCP (3,+1)**: ring critical point
+>   - **CCP (3,+3)**: cage critical point
+> - **ρ(r)**: electron density at the point
+> - **|V(r)|/G(r)**: a bond-character indicator (> 2 covalent, < 1 noncovalent,
+>   1–2 intermediate). Computed automatically.
 
 ---
 
-## 1. 準備（最初の 1 回だけ）
+## 1. Setup (first time only)
 
-### 1-1. zip を展開する
-`supramolyze.zip` を右クリックして「すべて展開」などで**フォルダとして取り出します**。
-中に `README.md` や `src` フォルダ、`package.json` が入っていれば成功です。
+### 1-1. Install Node.js (if needed)
+Install the **LTS** build from <https://nodejs.org/>. Afterwards, run
+`node --version` in a terminal; a number like `v20...` means it is ready.
 
-### 1-2. Node.js を入れる（入っていなければ）
-このツールを動かすには Node.js というソフトが必要です。
-- https://nodejs.org/ja を開き、**「LTS」** 版をダウンロードしてインストール。
-- インストール後、確認のため後述のターミナルで `node --version` と打ち、
-  `v20...` のように数字が出れば OK です。
+### 1-2. Open a terminal and go to the project folder
+- **Windows**: open "PowerShell" from the Start menu
+- **macOS**: open "Terminal"
 
-### 1-3. ターミナルを開いてフォルダへ移動
-- **Windows**: スタートメニューで「PowerShell」を開く
-- **Mac**: 「ターミナル」を開く
+Type `cd ` (with a trailing space), then drag & drop the project folder onto the
+terminal to fill in the path, and press Enter.
 
-開いたら、展開したフォルダへ移動します。`cd ` と打ったあと、
-**展開したフォルダをターミナルの画面にドラッグ＆ドロップ**するとパスが入ります。
-そのまま Enter キーを押してください。
-
-> Windows の PowerShell で「スクリプトの実行が無効」と赤い文字が出て
-> `npm` が使えないときは、次を 1 回だけ実行してください（確認が出たら `Y`）。
-> その後 PowerShell を開き直します。
+> On Windows, if PowerShell shows a red "running scripts is disabled" error and
+> `npm` does not work, run this once (answer `Y` if prompted), then reopen
+> PowerShell:
 >
 > `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`
 
-### 1-4. 必要な部品をダウンロード（最初の 1 回だけ・ネット接続必要）
-移動先のフォルダで、次を打って Enter:
-
+### 1-3. Download dependencies (first time only, needs internet)
 ```
 npm install
 ```
-
-数十秒〜数分で終わります。黄色い警告が出ても、赤いエラーで止まらなければ大丈夫です。
+Takes a few seconds to a few minutes. Yellow warnings are fine as long as it does
+not stop with a red error.
 
 ---
 
-## 2. 起動する（毎回これだけ）
+## 2. Run it (every time)
 
 ```
 npm run dev
 ```
+Open the printed URL (e.g. `http://localhost:5173/`) in a browser (Chrome
+recommended).
 
-画面に `http://localhost:5173/` のような URL が表示されます。
-ブラウザ（Chrome 推奨）のアドレス欄にその URL を入れて開きます。
-
-- 黒い画面と、左上に **New file / Layers / CP 一覧 / Preferences** のタブが見えたら成功です。
-- **終了するとき**: ターミナルで `Ctrl` + `C` を押します。
-
-> うまく開けないときは、ターミナルに出ている URL の番号（5173 以外のこともあります）
-> をそのまま使ってください。
+- Success when you see the **New file / Layers / CP list / Preferences** tabs at
+  the top left.
+- **To stop**: press `Ctrl` + `C` in the terminal.
 
 ---
 
-## 3. まず動作確認（サンプルで試す）
+## 3. Try it with sample data first
 
-自分のデータの前に、付属のサンプルで操作に慣れるのがおすすめです。
-
-1. 左上の **New file** タブをクリック
-2. 下の **「サンプルデータを読み込む」** ボタンを押す
-3. 分子と色つきの点（CP）が表示されます
+1. Click the **New file** tab (top left)
+2. Press **Load sample data**
+3. A molecule and coloured CP markers appear
 
 ---
 
-## 4. 自分のデータを読み込む
+## 4. Load your own data
 
-1. 左上 **New file** タブを開く
-2. 4 つのファイル（`mol.pdb` / `CPs.pdb` / `paths.pdb` / `CPprop.txt`）を
-   画面に**ドラッグ＆ドロップ**するか、「フォルダを選択」で読み込む
-3. パネルに各ファイルの読み込み状況（原子数・CP 数など）が表示されます
+1. Open the **New file** tab
+2. Drag & drop the four files (`mol.pdb` / `CPs.pdb` / `paths.pdb` / `CPprop.txt`),
+   or use **Choose folder**
+3. The panel reports what loaded (atom count, CP count, etc.)
 
-> ファイル名で自動判別します。CP 座標のファイルは名前に `cps`、
-> パスのファイルは名前に `path` を含めてください（Multiwfn の標準の名前でOK）。
-> `CPs.pdb` の点の並び順が CP 番号順になっている前提です（標準出力はこの順）。
-
----
-
-## 5. 画面の見方
-
-- **左側**: 3D ビューア（分子と CP）。左上にタブ、下にツールバー、右下に凡例。
-- **右側**: サイドバー。クリックした CP の情報、選択した CP の一覧、CP グループ。
+> Files are detected by name: CP coordinates must contain `cps`, paths must
+> contain `path` (Multiwfn's default names work). The order of points in
+> `CPs.pdb` must match the CP numbering.
 
 ---
 
-## 6. マウス操作
+## 5. Screen overview
 
-| 操作 | 動き |
+- **Left**: the 3D viewer. Tabs top-left, toolbar at the bottom, legend bottom-right.
+- **Right**: the sidebar — clicked-CP info, selected CPs, and CP groups.
+
+---
+
+## 6. Mouse controls
+
+| Action | Result |
 |---|---|
-| 左ボタンでドラッグ | 回転 |
-| ホイールボタン（中ボタン）でドラッグ | 平行移動 |
-| ホイールを回す | ズーム |
-| CP を**左クリック**（シングル） | その CP を枠線で強調し、右側に数値を表示 |
-| CP を**ダブルクリック** | その CP を「選択」して固定（もう一度で解除） |
-| `Esc` キー | 選択モード・計測モードを抜ける |
-
-シングルクリックの強調（枠線＋番号ラベル）と、ダブルクリックの選択（発光＋拡大）は
-見た目が違います。見た目や色は **Preferences** で変えられます。
+| Left-drag | Rotate |
+| Middle-button drag | Pan |
+| Wheel | Zoom |
+| Left-click a CP | Highlight it and show its numbers on the right |
+| Double-click a CP | Select / fix it (double-click again to clear) |
+| `Esc` | Exit select / measure mode |
 
 ---
 
-## 7. CP の数値を見る
+## 7. Reading a CP's numbers
 
-CP を左クリックすると、右側に次が表示されます（単位は a.u.）。
-- Type（種別）、Connection（結合している原子）、Position（座標）
-- ρ(r)、G(r)、K(r)、V(r)、H(r)、Laplacian ∇²ρ(r)
-- **|V(r)|/G(r)**（色つきで結合性の目安も表示）
+Left-click a CP to show, on the right: Type, Connection, Position, ρ(r), G(r),
+K(r), V(r), H(r), ∇²ρ(r), and **|V(r)|/G(r)** (colour-coded by bond character).
 
 ---
 
-## 8. 目的の CP を探す（CP 一覧タブ）
+## 8. Finding a specific CP (CP list tab)
 
-CP が多くて探しにくいときに便利です。
-
-1. 左上 **CP 一覧** タブを開く
-2. **種別**で絞り込み（例: BCP だけ）
-3. **並び替え**で ρ(r) や |V|/G の大きい順などに整列
-4. 表の**行をクリック**すると、その CP にカメラが近づいて強調されます
+1. Open the **CP list** tab
+2. Filter by **kind** (e.g. BCP only)
+3. **Sort** by ρ(r), |V|/G, etc.
+4. **Click a row** to fly the camera to that CP
 
 ---
 
-## 9. 相互作用ごとに色分けする（CP グループ）
+## 9. Colour-coding by interaction (CP groups)
 
-π–π、CH–π、H–H などの相互作用を分類して、別々の見た目で表示できます。
+1. In the sidebar **CP groups**, type a name and **Create** (e.g. "π–π interaction")
+2. Set it as the **target**
+3. **Double-click** CPs to add them to that group (double-click again to remove)
+4. Give each group its own **colour / size / shape**
+5. Set the target back to "(Selection only / no group)" for a normal selection
 
-1. 右側サイドバーの **CP グループ**で、名前を入れて **作成**（例「π–π相互作用」）
-2. **登録先**でそのグループを選ぶ
-3. 画面で CP を**ダブルクリック**すると、そのグループに登録されます
-   （もう一度ダブルクリックで解除）
-4. グループごとに**色・サイズ・形状**を変えられます
-5. 「登録先」を「（選択のみ / グループなし）」に戻すと、通常の選択に戻ります
+Groups are saved in the browser and restored next time.
 
-グループは**ブラウザに自動保存**され、次回も残ります。
-
-### 数値の範囲でまとめて登録する
-「CP 一覧」タブの下部で、たとえば **|V|/G が 0〜1 の CP を全部あるグループへ**、
-のように範囲指定で一括登録できます。弱い相互作用をまとめて抽出したいときに便利です。
+**Bulk assignment by range**: at the bottom of the **CP list** tab you can, for
+example, add every CP with |V|/G between 0 and 1 to a group at once.
 
 ---
 
-## 10. 結果を書き出す
+## 10. Exporting results
 
-右側サイドバーの「選択済み CP」から:
-- **CSV ダウンロード** … 表計算ソフトで開ける CSV（所属グループの列つき）
-- **HTML テーブル表示** … 新しいタブに表を表示（印刷・コピー用）
+From "Selected CPs" in the sidebar:
+- **Download CSV** (includes a group column)
+- **Show HTML table** (opens in a new tab)
 
-書き出し対象は「選択中の CP ＋ すべてのグループに登録した CP」です。
-
----
-
-## 11. 図を作る・視点を整える（下部ツールバー）
-
-- **リセット**: 視点を初期状態へ
-- **視点…**: 正面・上面などの決まった向きへ一発移動
-- **計測**: 押したあと、原子または CP を 2 つクリックすると距離（Å）を表示。
-  続けて 2 つクリックで再計測。`Esc` で終了
-- **PNG**: 今の見た目を高解像度の画像ファイルで保存（背景あり）
-- **透過PNG**: 背景を透明にして保存（図の重ね合わせ用）
-- **凡例**: 右下の色・形の凡例を表示/非表示（Layers で非表示にした種別は凡例にも出ません）
+The export covers selected CPs plus every grouped CP.
 
 ---
 
-## 12. 見た目の調整（Preferences タブ）
+## 11. Making figures / framing the view (bottom toolbar)
 
-- 背景色、材質（不透明 / 半透明 / つや消し）
-  - 材質は**全体設定**に加えて、**対象ごと**（分子 / NCP / BCP / RCP / CCP）に個別指定できます
-    （例: 分子は半透明、CP は不透明）。「全体に従う」で全体設定を使います。
-- 原子・結合・CP の大きさ（CP は全体倍率）
-- 密度パスの色・不透明度
-- シングルクリック / ダブルクリック時の見た目（色・大きさ・ラベル文字サイズ）
-- CP 種別ごと（NCP/BCP/RCP/CCP）の色・サイズ・形状
-- 元素ごとの色・半径
-
-**Layers** タブでは、分子・パス・CP 種別の表示 ON/OFF、
-CP 番号ラベルの常時表示（**種別ごとに** NCP/BCP/RCP/CCP を個別指定）、
-エネルギー密度の単位（a.u. ↔ kcal/mol）を切り替えられます。
-
-### 暗く見える・奥行きがわかりにくいとき（光源・フォグ）
-**Preferences** タブの「光源」で調整できます。
-- **ライトをカメラに追従**（既定でオン）: モデルを回しても見ている面が常に照らされ、
-  角度によって暗くなるのを防ぎます。
-- 環境光・キーライト・半球光の明るさを個別に調整できます。
-- 「フォグ」をオンにすると、遠い部分が背景色に溶けて**奥行き感**が出ます（濃さ調整可）。
-
-### 背景が透明な画像がほしいとき
-下部ツールバーの **透過PNG** を押すと、背景を透明にした PNG を保存できます
-（論文の図に重ねる用途などに便利）。透過出力時はフォグが自動でオフになります。
-
-### NCI 等値面を 3D に重ねる（func1.cub / func2.cub）
-Multiwfn の NCI 解析で出した 2 つの cube があれば、RDG 等値面を分子構造に重ねて表示できます
-（VMD の代わり）。
-1. **Layers** タブの「NCI 等値面」で、**func1.cub**（sign(λ₂)ρ）と **func2.cub**（RDG）を選ぶ
-2. **「等値面を生成 / 更新」** を押す
-3. 相互作用の等値面が、青（引力的）〜緑（vdW）〜赤（反発）で色付けされて表示されます
-- cube ファイルは大きいので、生成はバックグラウンドで行われます（数秒）。
-- 「RDG 等値面 s」（既定 0.5）、色スケール、不透明度、解像度（間引き）を調整できます。
-  重い場合は解像度を「3（粗い）」にすると軽くなります。
-- 表示 ON/OFF と不透明度はすぐ反映、s・色・解像度を変えたら「生成 / 更新」を押し直します。
-
-### RDG 分散図を見る（NCI 解析）
-Multiwfn の `output.txt`（各行に座標と sign(λ₂)ρ・RDG が入ったファイル）があれば、
-RDG 分散図をこのツール内で描けます（gnuplot の代わり）。
-1. 画面中央上部の **レイアウト**ボタンで「左右分割」または「分散図のみ」を選ぶ
-2. RDG 分散図パネルの **「output.txt を読み込む」** から読み込む
-3. 横軸 sign(λ₂)ρ・縦軸 RDG の分散図が表示されます（点の色は相互作用の種類）
-- ファイルが非常に大きくても、バックグラウンドで処理するので画面は固まりません。
-  表示範囲外の点は自動的に省き、点が多すぎる場合は間引いて表示します。
-- **「⚙ 設定」** で軸範囲・色・点サイズ・最大点数を調整できます。
-- **「📷 PNG」** で分散図を画像として保存できます。
-
-> ヒント: 3D 構造と分散図を**左右／上下に並べて**同時に見られます（中央上部のレイアウトボタン）。
-> 分割表示では、**2 つの領域の境界線をドラッグ**すると大きさの比率を変えられます。
-> レイアウトボタンは常に表示されるので、「分散図のみ」からでも 3D 表示に戻せます。
-
-### 画像出力をじっくり調整したいとき（レンダリングタブ）
-左上の **レンダリング** タブで、出力画像の設定をまとめて調整できます。
-1. **解像度倍率**（1x / 2x / 4x）、**背景**（不透明 / 透過）、
-   **フォグを反映するか** を選ぶ
-2. **プレビュー生成** を押すと、その設定で描いた画像がタブ内に表示されます
-   （透過部分は市松模様で見えるので、抜け具合を確認できます）
-3. 問題なければ **ダウンロード** で保存
-- 光源やフォグの「強さ」そのものは Preferences タブで調整し、
-  見た目は 3D 画面でそのまま確認できます。
+- **Reset**: restore the initial view
+- **View…**: jump to front / top / etc.
+- **Measure**: click two atoms or CPs to show the distance (Å); `Esc` to stop
+- **PNG** / **Transparent PNG**: save an image (transparent for overlays)
+- **Legend**: toggle the legend (hidden kinds in Layers are excluded)
 
 ---
 
-## 13. 作業の保存（セッション）
+## 12. Appearance (Preferences tab)
 
-**New file** タブの「セッションを保存」で、
-読み込んだ全データ・表示設定・グループを 1 つの `.json` にまとめて保存できます。
-次回「セッションを読み込む」で、その状態をそのまま復元できます。
-（別の PC に作業を持っていくときにも使えます。）
+- Background colour, **projection** (perspective / orthographic), **atom colour scheme**
+- Material (global + per target: molecule / NCP / BCP / RCP / CCP)
+- Atom / bond / CP sizes, path colour & opacity
+- Single-click vs double-click appearance; per-kind CP colour / size / shape;
+  per-element colour & radius
+
+**Layers** tab: visibility toggles, always-on CP-number labels (per kind), and
+the energy-density unit (a.u. ↔ kcal/mol).
+
+### If it looks dark, or depth is unclear
+**Preferences → Lighting**. "Headlight follows camera" (on by default) keeps the
+visible face lit as you rotate. Turning on **Fog** fades distant parts into the
+background for depth.
 
 ---
 
-## 14. 困ったとき
+## 13. NCI iso-surface (func1.cub / func2.cub)
 
-- **画面が真っ黒で何も出ない** … まだファイルを読み込んでいません。
-  New file タブからデータを読むか、サンプルを読み込んでください。
-- **`paths.pdb` を入れると重い / 固まる** … 最新版では軽量化済みです。
-  古い版を使っている場合は新しい zip に差し替えてください。
-- **`npm` が使えない（Windows）** … 1-3 のスクリプト実行ポリシーの注記を参照。
-- **ターミナルに赤いエラーが出た** … そのエラー文をそのままコピーして相談すると原因が特定しやすいです。
-- **CP をクリックしても数値が出ない** … `CPprop.txt` が未読込みか、
-  CP 番号と `CPs.pdb` の並びが一致していない可能性があります。
+1. In the **Layers** tab under "NCI iso-surface", choose **func1.cub** (sign(λ₂)ρ)
+   and **func2.cub** (RDG)
+2. Press **Build / update iso-surface**
+3. The surface appears, coloured blue (attractive) → green (vdW) → red (repulsive)
+
+- Building runs in the background (a few seconds). If heavy, set Resolution to 3.
+- Visibility and opacity apply live; s / colour / resolution apply on rebuild.
+
+---
+
+## 14. RDG scatter plot (output.txt)
+
+1. Choose a split or scatter-only layout (top-centre buttons)
+2. In the RDG panel, **Load output.txt**
+3. The scatter of sign(λ₂)ρ (x) vs RDG (y) appears, coloured by interaction type
+
+- Large files are handled in the background (out-of-range points dropped, dense
+  data sub-sampled).
+- Use **⚙ Settings** for axes / colour / point size / max points, **📷 PNG** to save.
+
+> You can view the 3D structure and the scatter side by side; drag the divider
+> to change the ratio.
+
+---
+
+## 15. Fine-tuning image export (Rendering tab)
+
+1. Choose **resolution** (1x/2x/4x), **background** (opaque/transparent) and
+   whether to include **fog**
+2. **Generate preview** (transparency shown as a checkerboard)
+3. **Download** when satisfied
+
+---
+
+## 16. Saving your work (session)
+
+"Save session" in the **New file** tab writes all data, settings and groups to a
+single `.json`. "Load session" restores it (also handy for moving to another PC).
+
+---
+
+## 17. Troubleshooting
+
+- **Black screen** — no files loaded yet; load data or the sample.
+- **`npm` not working (Windows)** — see the execution-policy note in 1-2.
+- **Red error in the terminal** — copy the exact message when asking for help.
+- **Clicking a CP shows nothing** — `CPprop.txt` may not be loaded, or the
+  `CPs.pdb` order may not match the CP numbering.

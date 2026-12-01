@@ -166,7 +166,7 @@ All dependencies (Three.js, Vite, Electron, …) are MIT-style licensed.
 
 ## Author
 
-Chinari Fukushi — Inorganic Chemistry Laboratory, Tohoku University
+Chinari Fukushi
 
 ## Citation
 

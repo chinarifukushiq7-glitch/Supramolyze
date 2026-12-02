@@ -8,10 +8,10 @@ authors:
 license: MIT
 version: 1.0.0
 date-released: "2026-12-01"
-doi: "10.5281/zenodo.24723694"
+doi: "10.5281/zenodo.24723693"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.24723694"
+    value: "10.5281/zenodo.24723693"
     description: "Archived release on Zenodo"
 url: "https://github.com/chinarifukushiq7-glitch/Supramolyze"
 repository-code: "https://github.com/chinarifukushiq7-glitch/Supramolyze"

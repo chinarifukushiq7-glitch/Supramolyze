@@ -1,0 +1,232 @@
+ Note: Unit is a.u. (atomic unit) in below data
+
+ ----------------   CP   1,     Type (3,-3)   ----------------
+ Corresponding nucleus:     1(C )
+ Position (Bohr):       -3.5715821185E+00  1.7007533897E-01  0.0000000000E+00
+ Position (Angstrom):   -1.8900000000E+00  9.0000000000E-02  0.0000000000E+00
+ Density of all electrons:  1.1750000000E+02
+ Laplacian of electron density:  1.4000000000E+06
+ Lagrangian kinetic energy G(r):  2.5000000000E+04
+ Hamiltonian kinetic energy K(r):  5.0000000000E+04
+ Potential energy density V(r):  -5.0000000000E+04
+ Energy density E(r) or H(r):  -2.5000000000E+04
+
+ ----------------   CP   2,     Type (3,-3)   ----------------
+ Corresponding nucleus:     2(O )
+ Position (Bohr):       -4.6865204517E+00  2.1731848869E+00  0.0000000000E+00
+ Position (Angstrom):   -2.4800000000E+00  1.1500000000E+00  0.0000000000E+00
+ Density of all electrons:  2.9000000000E+02
+ Laplacian of electron density:  5.0000000000E+06
+ Lagrangian kinetic energy G(r):  8.0000000000E+04
+ Hamiltonian kinetic energy K(r):  1.6000000000E+05
+ Potential energy density V(r):  -1.6000000000E+05
+ Energy density E(r) or H(r):  -8.0000000000E+04
+
+ ----------------   CP   3,     Type (3,-3)   ----------------
+ Corresponding nucleus:     3(O )
+ Position (Bohr):       -1.0582465536E+00  -3.7794519772E-02  0.0000000000E+00
+ Position (Angstrom):   -5.6000000000E-01  -2.0000000000E-02  0.0000000000E+00
+ Density of all electrons:  2.9000000000E+02
+ Laplacian of electron density:  5.0000000000E+06
+ Lagrangian kinetic energy G(r):  8.0000000000E+04
+ Hamiltonian kinetic energy K(r):  1.6000000000E+05
+ Potential energy density V(r):  -1.6000000000E+05
+ Energy density E(r) or H(r):  -8.0000000000E+04
+
+ ----------------   CP   4,     Type (3,-3)   ----------------
+ Corresponding nucleus:     4(H )
+ Position (Bohr):       -4.6676231918E+00  -1.5684725705E+00  0.0000000000E+00
+ Position (Angstrom):   -2.4700000000E+00  -8.3000000000E-01  0.0000000000E+00
+ Density of all electrons:  4.2000000000E-01
+ Laplacian of electron density:  -2.5000000000E+01
+ Lagrangian kinetic energy G(r):  0.0000000000E+00
+ Hamiltonian kinetic energy K(r):  1.9000000000E+01
+ Potential energy density V(r):  -1.9000000000E+01
+ Energy density E(r) or H(r):  -1.9000000000E+01
+
+ ----------------   CP   5,     Type (3,-3)   ----------------
+ Corresponding nucleus:     5(H )
+ Position (Bohr):       -3.4015067795E-01  1.7007533897E+00  0.0000000000E+00
+ Position (Angstrom):   -1.8000000000E-01  9.0000000000E-01  0.0000000000E+00
+ Density of all electrons:  4.2000000000E-01
+ Laplacian of electron density:  -2.5000000000E+01
+ Lagrangian kinetic energy G(r):  0.0000000000E+00
+ Hamiltonian kinetic energy K(r):  1.9000000000E+01
+ Potential energy density V(r):  -1.9000000000E+01
+ Energy density E(r) or H(r):  -1.9000000000E+01
+
+ ----------------   CP   6,     Type (3,-3)   ----------------
+ Corresponding nucleus:     6(C )
+ Position (Bohr):       3.5715821185E+00  -1.7007533897E-01  0.0000000000E+00
+ Position (Angstrom):   1.8900000000E+00  -9.0000000000E-02  0.0000000000E+00
+ Density of all electrons:  1.1750000000E+02
+ Laplacian of electron density:  1.4000000000E+06
+ Lagrangian kinetic energy G(r):  2.5000000000E+04
+ Hamiltonian kinetic energy K(r):  5.0000000000E+04
+ Potential energy density V(r):  -5.0000000000E+04
+ Energy density E(r) or H(r):  -2.5000000000E+04
+
+ ----------------   CP   7,     Type (3,-3)   ----------------
+ Corresponding nucleus:     7(O )
+ Position (Bohr):       4.6865204517E+00  -2.1731848869E+00  0.0000000000E+00
+ Position (Angstrom):   2.4800000000E+00  -1.1500000000E+00  0.0000000000E+00
+ Density of all electrons:  2.9000000000E+02
+ Laplacian of electron density:  5.0000000000E+06
+ Lagrangian kinetic energy G(r):  8.0000000000E+04
+ Hamiltonian kinetic energy K(r):  1.6000000000E+05
+ Potential energy density V(r):  -1.6000000000E+05
+ Energy density E(r) or H(r):  -8.0000000000E+04
+
+ ----------------   CP   8,     Type (3,-3)   ----------------
+ Corresponding nucleus:     8(O )
+ Position (Bohr):       1.0582465536E+00  3.7794519772E-02  0.0000000000E+00
+ Position (Angstrom):   5.6000000000E-01  2.0000000000E-02  0.0000000000E+00
+ Density of all electrons:  2.9000000000E+02
+ Laplacian of electron density:  5.0000000000E+06
+ Lagrangian kinetic energy G(r):  8.0000000000E+04
+ Hamiltonian kinetic energy K(r):  1.6000000000E+05
+ Potential energy density V(r):  -1.6000000000E+05
+ Energy density E(r) or H(r):  -8.0000000000E+04
+
+ ----------------   CP   9,     Type (3,-3)   ----------------
+ Corresponding nucleus:     9(H )
+ Position (Bohr):       4.6676231918E+00  1.5684725705E+00  0.0000000000E+00
+ Position (Angstrom):   2.4700000000E+00  8.3000000000E-01  0.0000000000E+00
+ Density of all electrons:  4.2000000000E-01
+ Laplacian of electron density:  -2.5000000000E+01
+ Lagrangian kinetic energy G(r):  0.0000000000E+00
+ Hamiltonian kinetic energy K(r):  1.9000000000E+01
+ Potential energy density V(r):  -1.9000000000E+01
+ Energy density E(r) or H(r):  -1.9000000000E+01
+
+ ----------------   CP   10,     Type (3,-3)   ----------------
+ Corresponding nucleus:    10(H )
+ Position (Bohr):       3.4015067795E-01  -1.7007533897E+00  0.0000000000E+00
+ Position (Angstrom):   1.8000000000E-01  -9.0000000000E-01  0.0000000000E+00
+ Density of all electrons:  4.2000000000E-01
+ Laplacian of electron density:  -2.5000000000E+01
+ Lagrangian kinetic energy G(r):  0.0000000000E+00
+ Hamiltonian kinetic energy K(r):  1.9000000000E+01
+ Potential energy density V(r):  -1.9000000000E+01
+ Energy density E(r) or H(r):  -1.9000000000E+01
+
+ ----------------   CP   11,     Type (3,-1)   ----------------
+ Connected atoms:     1(C )   --    2(O )
+ Position (Bohr):       -4.1290512851E+00  1.1716301129E+00  0.0000000000E+00
+ Position (Angstrom):   -2.1850000000E+00  6.2000000000E-01  0.0000000000E+00
+ Density of all electrons:  4.2000000000E-01
+ Laplacian of electron density:  -6.5000000000E-01
+ Lagrangian kinetic energy G(r):  7.2000000000E-01
+ Hamiltonian kinetic energy K(r):  1.5500000000E+00
+ Potential energy density V(r):  -1.5500000000E+00
+ Energy density E(r) or H(r):  -8.3000000000E-01
+
+ ----------------   CP   12,     Type (3,-1)   ----------------
+ Connected atoms:     1(C )   --    3(O )
+ Position (Bohr):       -2.3149143360E+00  6.6140409601E-02  0.0000000000E+00
+ Position (Angstrom):   -1.2250000000E+00  3.5000000000E-02  0.0000000000E+00
+ Density of all electrons:  4.2000000000E-01
+ Laplacian of electron density:  -6.5000000000E-01
+ Lagrangian kinetic energy G(r):  7.2000000000E-01
+ Hamiltonian kinetic energy K(r):  1.5500000000E+00
+ Potential energy density V(r):  -1.5500000000E+00
+ Energy density E(r) or H(r):  -8.3000000000E-01
+
+ ----------------   CP   13,     Type (3,-1)   ----------------
+ Connected atoms:     1(C )   --    4(H )
+ Position (Bohr):       -4.1196026551E+00  -6.9919861578E-01  0.0000000000E+00
+ Position (Angstrom):   -2.1800000000E+00  -3.7000000000E-01  0.0000000000E+00
+ Density of all electrons:  2.8000000000E-01
+ Laplacian of electron density:  -9.5000000000E-01
+ Lagrangian kinetic energy G(r):  5.0000000000E-02
+ Hamiltonian kinetic energy K(r):  3.3000000000E-01
+ Potential energy density V(r):  -3.3000000000E-01
+ Energy density E(r) or H(r):  -2.8000000000E-01
+
+ ----------------   CP   14,     Type (3,-1)   ----------------
+ Connected atoms:     3(O )   --    5(H )
+ Position (Bohr):       -6.9919861578E-01  8.3147943498E-01  0.0000000000E+00
+ Position (Angstrom):   -3.7000000000E-01  4.4000000000E-01  0.0000000000E+00
+ Density of all electrons:  3.5000000000E-01
+ Laplacian of electron density:  -1.9000000000E+00
+ Lagrangian kinetic energy G(r):  8.0000000000E-02
+ Hamiltonian kinetic energy K(r):  7.5000000000E-01
+ Potential energy density V(r):  -7.5000000000E-01
+ Energy density E(r) or H(r):  -6.7000000000E-01
+
+ ----------------   CP   15,     Type (3,-1)   ----------------
+ Connected atoms:     6(C )   --    7(O )
+ Position (Bohr):       4.1290512851E+00  -1.1716301129E+00  0.0000000000E+00
+ Position (Angstrom):   2.1850000000E+00  -6.2000000000E-01  0.0000000000E+00
+ Density of all electrons:  4.2000000000E-01
+ Laplacian of electron density:  -6.5000000000E-01
+ Lagrangian kinetic energy G(r):  7.2000000000E-01
+ Hamiltonian kinetic energy K(r):  1.5500000000E+00
+ Potential energy density V(r):  -1.5500000000E+00
+ Energy density E(r) or H(r):  -8.3000000000E-01
+
+ ----------------   CP   16,     Type (3,-1)   ----------------
+ Connected atoms:     6(C )   --    8(O )
+ Position (Bohr):       2.3149143360E+00  -6.6140409601E-02  0.0000000000E+00
+ Position (Angstrom):   1.2250000000E+00  -3.5000000000E-02  0.0000000000E+00
+ Density of all electrons:  4.2000000000E-01
+ Laplacian of electron density:  -6.5000000000E-01
+ Lagrangian kinetic energy G(r):  7.2000000000E-01
+ Hamiltonian kinetic energy K(r):  1.5500000000E+00
+ Potential energy density V(r):  -1.5500000000E+00
+ Energy density E(r) or H(r):  -8.3000000000E-01
+
+ ----------------   CP   17,     Type (3,-1)   ----------------
+ Connected atoms:     6(C )   --    9(H )
+ Position (Bohr):       4.1196026551E+00  6.9919861578E-01  0.0000000000E+00
+ Position (Angstrom):   2.1800000000E+00  3.7000000000E-01  0.0000000000E+00
+ Density of all electrons:  2.8000000000E-01
+ Laplacian of electron density:  -9.5000000000E-01
+ Lagrangian kinetic energy G(r):  5.0000000000E-02
+ Hamiltonian kinetic energy K(r):  3.3000000000E-01
+ Potential energy density V(r):  -3.3000000000E-01
+ Energy density E(r) or H(r):  -2.8000000000E-01
+
+ ----------------   CP   18,     Type (3,-1)   ----------------
+ Connected atoms:     8(O )   --   10(H )
+ Position (Bohr):       6.9919861578E-01  -8.3147943498E-01  0.0000000000E+00
+ Position (Angstrom):   3.7000000000E-01  -4.4000000000E-01  0.0000000000E+00
+ Density of all electrons:  3.5000000000E-01
+ Laplacian of electron density:  -1.9000000000E+00
+ Lagrangian kinetic energy G(r):  8.0000000000E-02
+ Hamiltonian kinetic energy K(r):  7.5000000000E-01
+ Potential energy density V(r):  -7.5000000000E-01
+ Energy density E(r) or H(r):  -6.7000000000E-01
+
+ ----------------   CP   19,     Type (3,-1)   ----------------
+ Connected atoms:     5(H )   --    7(O )
+ Position (Bohr):       2.1731848869E+00  -2.3621574857E-01  0.0000000000E+00
+ Position (Angstrom):   1.1500000000E+00  -1.2500000000E-01  0.0000000000E+00
+ Density of all electrons:  3.5000000000E-02
+ Laplacian of electron density:  1.2000000000E-01
+ Lagrangian kinetic energy G(r):  2.8000000000E-02
+ Hamiltonian kinetic energy K(r):  2.7000000000E-02
+ Potential energy density V(r):  -2.7000000000E-02
+ Energy density E(r) or H(r):  1.0000000000E-03
+
+ ----------------   CP   20,     Type (3,-1)   ----------------
+ Connected atoms:    10(H )   --    2(O )
+ Position (Bohr):       -2.1731848869E+00  2.3621574857E-01  0.0000000000E+00
+ Position (Angstrom):   -1.1500000000E+00  1.2500000000E-01  0.0000000000E+00
+ Density of all electrons:  3.5000000000E-02
+ Laplacian of electron density:  1.2000000000E-01
+ Lagrangian kinetic energy G(r):  2.8000000000E-02
+ Hamiltonian kinetic energy K(r):  2.7000000000E-02
+ Potential energy density V(r):  -2.7000000000E-02
+ Energy density E(r) or H(r):  1.0000000000E-03
+
+ ----------------   CP   21,     Type (3,+1)   ----------------
+ Position (Bohr):       0.0000000000E+00  0.0000000000E+00  0.0000000000E+00
+ Position (Angstrom):   0.0000000000E+00  0.0000000000E+00  0.0000000000E+00
+ Density of all electrons:  1.2000000000E-02
+ Laplacian of electron density:  6.0000000000E-02
+ Lagrangian kinetic energy G(r):  1.3000000000E-02
+ Hamiltonian kinetic energy K(r):  1.1000000000E-02
+ Potential energy density V(r):  -1.1000000000E-02
+ Energy density E(r) or H(r):  2.0000000000E-03
+

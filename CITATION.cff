@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+title: "Supramolyze: a browser/desktop QTAIM & NCI viewer for Multiwfn output"
+message: "If you use this software, please cite it using these metadata."
+type: software
+authors:
+  - given-names: Chinari
+    family-names: Fukushi
+    orcid: "https://orcid.org/0009-0005-3341-7712"
+    affiliation: "Department of Chemistry, Graduate School of Science, Tohoku University"
+license: MIT
+version: 1.0.1
+date-released: "2026-12-01"
+doi: "10.5281/zenodo.24723693"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24723693"
+    description: "Concept DOI (all versions, always resolves to the latest)"
+  - type: doi
+    value: "10.5281/zenodo.24723694"
+    description: "Version DOI for v1.0.1"
+url: "https://github.com/chinarifukushiq7-glitch/Supramolyze"
+repository-code: "https://github.com/chinarifukushiq7-glitch/Supramolyze"
+keywords:
+  - QTAIM
+  - NCI
+  - RDG
+  - Multiwfn
+  - critical points
+  - molecular visualization
+abstract: >-
+  Supramolyze is a browser-based and desktop (Electron) viewer for QTAIM/AIM
+  analysis output from Multiwfn. It renders the molecular structure, critical
+  points (NCP/BCP/RCP/CCP) and electron-density paths in 3D, shows per-CP
+  properties (density, kinetic/potential energy densities, Laplacian and the
+  |V(r)|/G(r) ratio), draws NCI iso-surfaces from cube files, and plots the
+  RDG scatter from Multiwfn output, with user-defined CP groups and image export.

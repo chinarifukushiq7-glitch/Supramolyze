@@ -1,0 +1,239 @@
+# Supramolyze — Getting started guide
+
+**English** | [日本語](./GUIDE.ja.md)
+
+This guide walks you from a fresh copy of the project to running the viewer and
+using its main features. No programming or web-tooling experience is required —
+just follow the steps in order.
+
+---
+
+## 0. What this tool does
+
+Supramolyze lets you view **QTAIM (AIM) analysis** results from Multiwfn in 3D.
+It reads these files:
+
+| File | Contents |
+|---|---|
+| `mol.pdb`    | Molecular structure (atom positions) |
+| `CPs.pdb`    | Critical-point (CP) positions |
+| `paths.pdb`  | Electron-density paths (bond paths, etc.) |
+| `CPprop.txt` | Properties of each CP (ρ(r), etc.) |
+
+You can rotate and zoom the molecule and CPs, click a CP to read its numbers,
+and colour-code CPs by interaction type.
+
+> **Quick terminology**
+> - **CP (critical point)**: a point where the density gradient is zero. Four kinds:
+>   - **NCP (3,-3)**: at a nucleus
+>   - **BCP (3,-1)**: bond critical point between two atoms
+>   - **RCP (3,+1)**: ring critical point
+>   - **CCP (3,+3)**: cage critical point
+> - **ρ(r)**: electron density at the point
+> - **|V(r)|/G(r)**: a bond-character indicator (> 2 covalent, < 1 noncovalent,
+>   1–2 intermediate). Computed automatically.
+
+---
+
+## 1. Setup (first time only)
+
+### 1-1. Install Node.js (if needed)
+Install the **LTS** build from <https://nodejs.org/>. Afterwards, run
+`node --version` in a terminal; a number like `v20...` means it is ready.
+
+### 1-2. Open a terminal and go to the project folder
+- **Windows**: open "PowerShell" from the Start menu
+- **macOS**: open "Terminal"
+
+Type `cd ` (with a trailing space), then drag & drop the project folder onto the
+terminal to fill in the path, and press Enter.
+
+> On Windows, if PowerShell shows a red "running scripts is disabled" error and
+> `npm` does not work, run this once (answer `Y` if prompted), then reopen
+> PowerShell:
+>
+> `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`
+
+### 1-3. Download dependencies (first time only, needs internet)
+```
+npm install
+```
+Takes a few seconds to a few minutes. Yellow warnings are fine as long as it does
+not stop with a red error.
+
+---
+
+## 2. Run it (every time)
+
+```
+npm run dev
+```
+Open the printed URL (e.g. `http://localhost:5173/`) in a browser (Chrome
+recommended).
+
+- Success when you see the **New file / Layers / CP list / Preferences** tabs at
+  the top left.
+- **To stop**: press `Ctrl` + `C` in the terminal.
+
+---
+
+## 3. Try it with sample data first
+
+1. Click the **New file** tab (top left)
+2. Press **Load sample data**
+3. A molecule and coloured CP markers appear
+
+---
+
+## 4. Load your own data
+
+1. Open the **New file** tab
+2. Drag & drop the four files (`mol.pdb` / `CPs.pdb` / `paths.pdb` / `CPprop.txt`),
+   or use **Choose folder**
+3. The panel reports what loaded (atom count, CP count, etc.)
+
+> Files are detected by name: CP coordinates must contain `cps`, paths must
+> contain `path` (Multiwfn's default names work). The order of points in
+> `CPs.pdb` must match the CP numbering.
+
+---
+
+## 5. Screen overview
+
+- **Left**: the 3D viewer. Tabs top-left, toolbar at the bottom, legend bottom-right.
+- **Right**: the sidebar — clicked-CP info, selected CPs, and CP groups.
+
+---
+
+## 6. Mouse controls
+
+| Action | Result |
+|---|---|
+| Left-drag | Rotate |
+| Middle-button drag | Pan |
+| Wheel | Zoom |
+| Left-click a CP | Highlight it and show its numbers on the right |
+| Double-click a CP | Select / fix it (double-click again to clear) |
+| `Esc` | Exit select / measure mode |
+
+---
+
+## 7. Reading a CP's numbers
+
+Left-click a CP to show, on the right: Type, Connection, Position, ρ(r), G(r),
+K(r), V(r), H(r), ∇²ρ(r), and **|V(r)|/G(r)** (colour-coded by bond character).
+
+---
+
+## 8. Finding a specific CP (CP list tab)
+
+1. Open the **CP list** tab
+2. Filter by **kind** (e.g. BCP only)
+3. **Sort** by ρ(r), |V|/G, etc.
+4. **Click a row** to fly the camera to that CP
+
+---
+
+## 9. Colour-coding by interaction (CP groups)
+
+1. In the sidebar **CP groups**, type a name and **Create** (e.g. "π–π interaction")
+2. Set it as the **target**
+3. **Double-click** CPs to add them to that group (double-click again to remove)
+4. Give each group its own **colour / size / shape**
+5. Set the target back to "(Selection only / no group)" for a normal selection
+
+Groups are saved in the browser and restored next time.
+
+**Bulk assignment by range**: at the bottom of the **CP list** tab you can, for
+example, add every CP with |V|/G between 0 and 1 to a group at once.
+
+---
+
+## 10. Exporting results
+
+From "Selected CPs" in the sidebar:
+- **Download CSV** (includes a group column)
+- **Show HTML table** (opens in a new tab)
+
+The export covers selected CPs plus every grouped CP.
+
+---
+
+## 11. Making figures / framing the view (bottom toolbar)
+
+- **Reset**: restore the initial view
+- **View…**: jump to front / top / etc.
+- **Measure**: click two atoms or CPs to show the distance (Å); `Esc` to stop
+- **PNG** / **Transparent PNG**: save an image (transparent for overlays)
+- **Legend**: toggle the legend (hidden kinds in Layers are excluded)
+
+---
+
+## 12. Appearance (Preferences tab)
+
+- Background colour, **projection** (perspective / orthographic), **atom colour scheme**
+- Material (global + per target: molecule / NCP / BCP / RCP / CCP)
+- Atom / bond / CP sizes, path colour & opacity
+- Single-click vs double-click appearance; per-kind CP colour / size / shape;
+  per-element colour & radius
+
+**Layers** tab: visibility toggles, always-on CP-number labels (per kind), and
+the energy-density unit (a.u. ↔ kcal/mol).
+
+### If it looks dark, or depth is unclear
+**Preferences → Lighting**. "Headlight follows camera" (on by default) keeps the
+visible face lit as you rotate. Turning on **Fog** fades distant parts into the
+background for depth.
+
+---
+
+## 13. NCI iso-surface (func1.cub / func2.cub)
+
+1. In the **Layers** tab under "NCI iso-surface", choose **func1.cub** (sign(λ₂)ρ)
+   and **func2.cub** (RDG)
+2. Press **Build / update iso-surface**
+3. The surface appears, coloured blue (attractive) → green (vdW) → red (repulsive)
+
+- Building runs in the background (a few seconds). If heavy, set Resolution to 3.
+- Visibility and opacity apply live; s / colour / resolution apply on rebuild.
+
+---
+
+## 14. RDG scatter plot (output.txt)
+
+1. Choose a split or scatter-only layout (top-centre buttons)
+2. In the RDG panel, **Load output.txt**
+3. The scatter of sign(λ₂)ρ (x) vs RDG (y) appears, coloured by interaction type
+
+- Large files are handled in the background (out-of-range points dropped, dense
+  data sub-sampled).
+- Use **⚙ Settings** for axes / colour / point size / max points, **📷 PNG** to save.
+
+> You can view the 3D structure and the scatter side by side; drag the divider
+> to change the ratio.
+
+---
+
+## 15. Fine-tuning image export (Rendering tab)
+
+1. Choose **resolution** (1x/2x/4x), **background** (opaque/transparent) and
+   whether to include **fog**
+2. **Generate preview** (transparency shown as a checkerboard)
+3. **Download** when satisfied
+
+---
+
+## 16. Saving your work (session)
+
+"Save session" in the **New file** tab writes all data, settings and groups to a
+single `.json`. "Load session" restores it (also handy for moving to another PC).
+
+---
+
+## 17. Troubleshooting
+
+- **Black screen** — no files loaded yet; load data or the sample.
+- **`npm` not working (Windows)** — see the execution-policy note in 1-2.
+- **Red error in the terminal** — copy the exact message when asking for help.
+- **Clicking a CP shows nothing** — `CPprop.txt` may not be loaded, or the
+  `CPs.pdb` order may not match the CP numbering.

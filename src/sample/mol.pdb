@@ -1,0 +1,16 @@
+REMARK  Sample molecule: formic acid dimer (HCOOH)2 for QTAIM viewer demo
+HETATM    1  C1  MOL     1      -1.890   0.090   0.000  1.00  0.00           C
+HETATM    2  O1  MOL     1      -2.480   1.150   0.000  1.00  0.00           O
+HETATM    3  O2  MOL     1      -0.560  -0.020   0.000  1.00  0.00           O
+HETATM    4  H1  MOL     1      -2.470  -0.830   0.000  1.00  0.00           H
+HETATM    5  H2  MOL     1      -0.180   0.900   0.000  1.00  0.00           H
+HETATM    6  C2  MOL     1       1.890  -0.090   0.000  1.00  0.00           C
+HETATM    7  O3  MOL     1       2.480  -1.150   0.000  1.00  0.00           O
+HETATM    8  O4  MOL     1       0.560   0.020   0.000  1.00  0.00           O
+HETATM    9  H3  MOL     1       2.470   0.830   0.000  1.00  0.00           H
+HETATM   10  H4  MOL     1       0.180  -0.900   0.000  1.00  0.00           H
+CONECT    1    2    3    4
+CONECT    6    7    8    9
+CONECT    3    5
+CONECT    8   10
+END

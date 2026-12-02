@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.0] - 2026-12-01
 ### Added
-- DOI via Zenodo (10.5281/zenodo.24723694).
+- DOI via Zenodo (10.5281/zenodo.24723693).
 - Bilingual README/GUIDE (English + Japanese).
 
 ## [1.0.0] - 2026-12-01

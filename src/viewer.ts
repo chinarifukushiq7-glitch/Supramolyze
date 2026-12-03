@@ -18,6 +18,10 @@ export interface ViewerCallbacks {
   onCPDoubleClick: (cp: CPProperties | null, number: number, kind: CPKind) => void;
   /** Reports a completed distance measurement (two points, Å). */
   onMeasure?: (distance: number, labelA: string, labelB: string) => void;
+  /** Bond-add mode: step=1 after first atom pick, step=2 after bond created. */
+  onBondPick?: (step: number, serial: number) => void;
+  /** A manual bond was added (atom serials). */
+  onBondAdded?: (a: number, b: number) => void;
 }
 
 export class Viewer {
@@ -77,6 +81,10 @@ export class Viewer {
   private measureMode = false;
   private measureGroup = new THREE.Group();
   private measurePicks: THREE.Vector3[] = [];
+
+  // Bond-add mode (pick two atoms to create a manual bond).
+  private bondMode = false;
+  private bondFirstAtom = -1; // atom index of the first pick
 
   // Picking helpers for atoms (molecule) in addition to CPs.
   private molAtomMeshes: THREE.Mesh[] = [];
@@ -150,7 +158,10 @@ export class Viewer {
     return mat;
   }
 
+  private currentMol?: PdbModel;
+
   setMolecule(model: PdbModel): void {
+    this.currentMol = model;
     this.clearGroup(this.molGroup);
     this.molAtomMeshes = [];
     this.molAtoms = model.atoms;
@@ -190,7 +201,9 @@ export class Viewer {
     // omitted entirely (spheres already fill the structure).
     if (draw !== "vdw") {
       const wireMat = new THREE.LineBasicMaterial({ color: 0xb0b0b0, linewidth: dp.wireWidth });
-      for (const bond of model.bonds) {
+      // auto/CONECT bonds + user-added manual bonds
+      const allBonds = [...model.bonds, ...this.manualBonds];
+      for (const bond of allBonds) {
         const a = bySerial.get(bond.a);
         const b = bySerial.get(bond.b);
         if (!a || !b) continue;
@@ -201,13 +214,21 @@ export class Viewer {
           const geo = new THREE.BufferGeometry().setFromPoints([pa, pb]);
           this.molGroup.add(new THREE.Line(geo, wireMat));
         } else {
-          this.molGroup.add(this.makeCylinder(pa, pb, bondRadius, 0xb0b0b0, molStyle));
+          // Two half-cylinders, each coloured by its own atom (split-bond colouring).
+          const colA = this.prefs.atomColors[a.element] ?? elementColor(a.element);
+          const colB = this.prefs.atomColors[b.element] ?? elementColor(b.element);
+          const mid = pa.clone().add(pb).multiplyScalar(0.5);
+          this.molGroup.add(this.makeCylinder(pa, mid, bondRadius, new THREE.Color(colA).getHex(), molStyle));
+          this.molGroup.add(this.makeCylinder(mid, pb, bondRadius, new THREE.Color(colB).getHex(), molStyle));
         }
       }
     }
 
     this.frameToContent(model.atoms.map((a) => new THREE.Vector3(a.x, a.y, a.z)));
   }
+
+  /** User-added bonds (serial pairs), drawn in addition to auto/CONECT bonds. */
+  private manualBonds: { a: number; b: number }[] = [];
 
   /** Latest group styling, keyed by CP number (set via setGroupStyles). */
   private groupStyleByNumber = new Map<number, { color: string; scale: number; shape: CPShape }>();
@@ -657,6 +678,54 @@ export class Viewer {
     return this.measureMode;
   }
 
+  // ------------------------------------------------- manual bonds
+
+  setBondMode(on: boolean): void {
+    this.bondMode = on;
+    this.bondFirstAtom = -1;
+  }
+
+  isBonding(): boolean {
+    return this.bondMode;
+  }
+
+  /** Replace the manual-bond list (serial pairs) and redraw the molecule. */
+  setManualBonds(bonds: { a: number; b: number }[], model?: PdbModel): void {
+    this.manualBonds = bonds.map((b) => ({ ...b }));
+    if (model) this.setMolecule(model);
+  }
+
+  getManualBonds(): { a: number; b: number }[] {
+    return this.manualBonds.map((b) => ({ ...b }));
+  }
+
+  /** In bond mode, pick an atom; after two picks add a bond and report it. */
+  private handleBondClick(e: MouseEvent, model: PdbModel | undefined): void {
+    const ndc = this.toNDC(e);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.molAtomMeshes, false);
+    if (hits.length === 0) return;
+    const idx = hits[0].object.userData.atomIndex as number;
+    if (this.bondFirstAtom < 0) {
+      this.bondFirstAtom = idx;
+      this.callbacks.onBondPick?.(1, this.molAtoms[idx]?.serial ?? -1);
+      return;
+    }
+    if (idx === this.bondFirstAtom) return; // same atom, ignore
+    const sa = this.molAtoms[this.bondFirstAtom]?.serial;
+    const sb = this.molAtoms[idx]?.serial;
+    this.bondFirstAtom = -1;
+    if (sa === undefined || sb === undefined) return;
+    const a = Math.min(sa, sb);
+    const b = Math.max(sa, sb);
+    if (!this.manualBonds.some((x) => x.a === a && x.b === b)) {
+      this.manualBonds.push({ a, b });
+      if (model) this.setMolecule(model);
+      this.callbacks.onBondPick?.(2, b);
+      this.callbacks.onBondAdded?.(a, b);
+    }
+  }
+
   private addMeasurePick(point: THREE.Vector3, label: string): void {
     this.measurePicks.push(point.clone());
     // small marker
@@ -884,6 +953,10 @@ export class Viewer {
   }
 
   private handleClick(e: MouseEvent): void {
+    if (this.bondMode) {
+      this.handleBondClick(e, this.currentMol);
+      return;
+    }
     if (this.measureMode) {
       this.handleMeasureClick(e);
       return;

@@ -3,6 +3,23 @@
 All notable changes to Supramolyze are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-03
+### Added
+- Manual bonds: click two atoms to add a bond (for long bonds missed by
+  distance inference); undo last / clear all; saved in sessions.
+- RDG scatter: adjustable font size; axis/colour-bar text is now black and
+  always fits inside the plot.
+- Legend image export in the Rendering tab, selectable via a tree (CP legend
+  and NCI colour bar exported as separate PNGs).
+- NCI colour-bar legend labels the blue/green/red interaction types.
+- File checklist also shows output.txt, func1.cub and func2.cub.
+
+### Changed
+- Stick/tube bonds are coloured by their two atoms (split-bond colouring).
+- NCI iso-surface colour map: pure blue(min)/green(0)/red(max).
+- Add-bond button moved to the top tab bar; mode hints no longer overlap tab
+  panels.
+
 ## [1.0.1] - 2026-12-01
 ### Added
 - Molecule drawing styles (ball-and-stick, stick/tube, wireframe, van der Waals)
@@ -16,7 +33,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Bilingual README/GUIDE (English + Japanese).
 - JOSS paper draft (`paper.md`, `paper.bib`).
 
+- Manual bonds: add a bond by clicking two atoms (for long bonds that distance
+  inference misses); undo last / clear all; saved in sessions.
+- NCI colour-bar legend now labels blue/green/red interaction types.
+- Per-draw-style tuning (tube thickness, VDW sphere size, etc.).
+- File checklist now also shows output.txt, func1.cub and func2.cub.
+
 ### Changed
+- Stick/tube bonds are coloured by their two atoms (split-bond colouring).
 - Grouped CPs render independently: their appearance is preserved and they stay
   visible even when their CP-kind layer is hidden.
 - Zoom In works with Ctrl+= and Ctrl++ (no Shift needed).

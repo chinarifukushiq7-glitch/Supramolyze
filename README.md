@@ -119,7 +119,11 @@ Files are detected by name:
 | Wheel | Zoom |
 | Left-click a CP | Highlight it and show its properties in the sidebar |
 | Double-click a CP | Select / fix it (double-click again to clear) |
-| `Esc` | Exit select / measure mode |
+| `Esc` | Exit select / measure / add-bond mode |
+
+The bottom toolbar also has an **Add bond** mode: click two atoms to draw a bond
+(useful for long bonds that automatic distance inference misses); undo last or
+clear all. Manual bonds are saved in sessions.
 
 ---
 

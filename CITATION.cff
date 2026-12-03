@@ -8,8 +8,8 @@ authors:
     orcid: "https://orcid.org/0009-0005-3341-7712"
     affiliation: "Department of Chemistry, Graduate School of Science, Tohoku University"
 license: MIT
-version: 1.0.1
-date-released: "2026-12-01"
+version: 1.0.2
+date-released: "2026-12-03"
 doi: "10.5281/zenodo.24723693"
 identifiers:
   - type: doi

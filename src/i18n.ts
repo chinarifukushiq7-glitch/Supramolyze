@@ -58,6 +58,10 @@ export const STRINGS: Dict = {
   "render.fog": { ja: "フォグを出力に反映する", en: "Include fog in output" },
   "render.preview": { ja: "プレビュー生成", en: "Generate preview" },
   "render.download": { ja: "ダウンロード", en: "Download" },
+  "render.legend": { ja: "凡例も出力する（別画像）", en: "Also export legend (separate image)" },
+  "render.legendCp": { ja: "CP 凡例（種別・グループ）", en: "CP legend (kinds & groups)" },
+  "render.legendNci": { ja: "NCI カラーバー", en: "NCI colour bar" },
+  "render.noLegend": { ja: "出力できる凡例がありません（CP やNCI等値面を表示してください）。", en: "No legend to export (show CPs or an NCI iso-surface first)." },
 
   // Preferences
   "prefs.heading": { ja: "Preferences", en: "Preferences" },
@@ -203,6 +207,12 @@ export const STRINGS: Dict = {
   "view.leftSide": { ja: "左", en: "Left" },
   "view.rightSide": { ja: "右", en: "Right" },
   "view.measureTitle": { ja: "2点間の距離を測定", en: "Measure distance between two points" },
+  "view.bond": { ja: "🔗 結合追加", en: "🔗 Add bond" },
+  "view.bondTitle": { ja: "原子を2つクリックして結合を追加", en: "Click two atoms to add a bond" },
+  "view.bondHint": { ja: "結合追加モード: 原子を 2 つクリックで結合（Esc で終了）", en: "Add-bond mode: click two atoms to bond them (Esc to exit)" },
+  "view.bondPick2": { ja: "もう 1 つの原子をクリック（Esc で終了）", en: "Click the second atom (Esc to exit)" },
+  "view.bondUndo": { ja: "直前を削除", en: "Undo last" },
+  "view.bondClear": { ja: "すべて削除", en: "Clear all" },
   "view.pngTitle": { ja: "PNG 画像を保存（背景あり）", en: "Save PNG (with background)" },
   "view.pngAlphaTitle": { ja: "背景透過 PNG を保存", en: "Save transparent PNG" },
   "view.legendTitle": { ja: "凡例の表示切替", en: "Toggle legend" },
@@ -226,6 +236,7 @@ export const STRINGS: Dict = {
   "scatter.yaxis": { ja: "縦軸 min/max", en: "Y axis min/max" },
   "scatter.colorScale": { ja: "色スケール min/max", en: "Colour scale min/max" },
   "scatter.pointSize": { ja: "点サイズ", en: "Point size" },
+  "scatter.fontScale": { ja: "文字サイズ", en: "Font size" },
   "scatter.maxPoints": { ja: "最大プロット点数", en: "Max plotted points" },
   "scatter.hint": {
     ja: "※ 軸・色・最大点数を変えたら output.txt を再読み込みすると反映されます（軸内の表示・色・点サイズは即時反映）。",

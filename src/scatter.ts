@@ -13,6 +13,8 @@ export interface ScatterConfig {
   colorMin: number; // func1 value mapped to the blue end
   colorMax: number; // func1 value mapped to the red end
   pointSize: number;
+  /** Font size scale for axis labels, titles and colour-bar text (1 = default). */
+  fontScale: number;
 }
 
 export const DEFAULT_SCATTER: ScatterConfig = {
@@ -23,6 +25,7 @@ export const DEFAULT_SCATTER: ScatterConfig = {
   colorMin: -0.04,
   colorMax: 0.04,
   pointSize: 1.5,
+  fontScale: 1.0,
 };
 
 import { nciColor01, nciColorSigned } from "./nciColorMap";
@@ -80,22 +83,37 @@ export class ScatterPlot {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, w, h);
 
+    const { xMin, xMax, yMin, yMax, colorMin, colorMax, pointSize, fontScale } = this.cfg;
+    const fs = fontScale;
+    const tickFont = Math.round(11 * fs);
+    const titleFont = Math.round(13 * fs);
+
+    // Expand the margins with the font size so larger text is not clipped.
+    // The right margin must hold the whole colour-bar block (gap + bar + gap +
+    // the widest label, e.g. "-0.040"), all scaled by the font size, so the
+    // text never spills past the canvas edge into the sidebar.
+    const left = MARGIN.left + (fs - 1) * 36;
+    const bottom = MARGIN.bottom + (fs - 1) * 30;
+    const barGap = 14 * fs;
+    const barW = 14 * fs;
+    const labelGap = 4 * fs;
+    const labelW = 52 * fs; // room for "-0.040"-style labels at the bar font size
+    const right = Math.max(MARGIN.right, barGap + barW + labelGap + labelW + 8);
     const plot = {
-      x: MARGIN.left,
+      x: left,
       y: MARGIN.top,
-      w: w - MARGIN.left - MARGIN.right,
-      h: h - MARGIN.top - MARGIN.bottom,
+      w: Math.max(40, w - left - right),
+      h: h - MARGIN.top - bottom,
     };
-    const { xMin, xMax, yMin, yMax, colorMin, colorMax, pointSize } = this.cfg;
 
     const sx = (v: number) => plot.x + ((v - xMin) / (xMax - xMin)) * plot.w;
     const sy = (v: number) => plot.y + plot.h - ((v - yMin) / (yMax - yMin)) * plot.h;
 
-    // Grid + frame
+    // Grid
     ctx.strokeStyle = "#e0e0e0";
     ctx.lineWidth = 1;
-    ctx.fillStyle = "#333";
-    ctx.font = "11px sans-serif";
+    ctx.fillStyle = "#000";
+    ctx.font = `${tickFont}px sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const xTicks = 5;
@@ -120,17 +138,17 @@ export class ScatterPlot {
       ctx.stroke();
       ctx.fillText(v.toFixed(2), plot.x - 6, py);
     }
-    ctx.strokeStyle = "#333";
+    ctx.strokeStyle = "#000";
     ctx.strokeRect(plot.x, plot.y, plot.w, plot.h);
 
-    // Axis titles
-    ctx.fillStyle = "#222";
+    // Axis titles (black)
+    ctx.fillStyle = "#000";
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
-    ctx.font = "12px sans-serif";
-    ctx.fillText("sign(λ₂)ρ (a.u.)", plot.x + plot.w / 2, h - 10);
+    ctx.font = `bold ${titleFont}px sans-serif`;
+    ctx.fillText("sign(λ₂)ρ (a.u.)", plot.x + plot.w / 2, h - Math.round(8 * fs));
     ctx.save();
-    ctx.translate(14, plot.y + plot.h / 2);
+    ctx.translate(Math.round(16 * fs), plot.y + plot.h / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.fillText("RDG", 0, 0);
     ctx.restore();
@@ -150,13 +168,17 @@ export class ScatterPlot {
     }
     ctx.restore();
 
-    // Colour bar
-    this.drawColorBar(ctx, w, plot);
+    // Colour bar (to the right of the plot area)
+    this.drawColorBar(ctx, plot, fs);
   }
 
-  private drawColorBar(ctx: CanvasRenderingContext2D, w: number, plot: { y: number; h: number }): void {
-    const barW = 14;
-    const barX = w - MARGIN.right + 20;
+  private drawColorBar(
+    ctx: CanvasRenderingContext2D,
+    plot: { x: number; y: number; w: number; h: number },
+    fs: number,
+  ): void {
+    const barW = Math.round(14 * fs);
+    const barX = plot.x + plot.w + Math.round(14 * fs);
     const barY = plot.y;
     const barH = plot.h;
     const steps = 64;
@@ -166,15 +188,16 @@ export class ScatterPlot {
       ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.fillRect(barX, barY + (s / steps) * barH, barW, barH / steps + 1);
     }
-    ctx.strokeStyle = "#333";
+    ctx.strokeStyle = "#000";
     ctx.strokeRect(barX, barY, barW, barH);
-    ctx.fillStyle = "#222";
-    ctx.font = "10px sans-serif";
+    ctx.fillStyle = "#000";
+    ctx.font = `${Math.round(10 * fs)}px sans-serif`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(this.cfg.colorMax.toFixed(3), barX + barW + 4, barY);
-    ctx.fillText("0", barX + barW + 4, barY + barH / 2);
-    ctx.fillText(this.cfg.colorMin.toFixed(3), barX + barW + 4, barY + barH);
+    const tx = barX + barW + Math.round(4 * fs);
+    ctx.fillText(this.cfg.colorMax.toFixed(3), tx, barY);
+    ctx.fillText("0", tx, barY + barH / 2);
+    ctx.fillText(this.cfg.colorMin.toFixed(3), tx, barY + barH);
   }
 
   /** Return a PNG data URL at an optional resolution scale. */

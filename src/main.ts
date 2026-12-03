@@ -48,6 +48,7 @@ const data: AppData = {};
 let selectMode = false;
 const selected = new Map<number, CPProperties>();
 const groups = new GroupStore();
+let rdgLoadedPoints = 0; // >0 once an output.txt has been parsed for the scatter
 
 /** Push current group styling into the viewer (re-colors/reshapes members). */
 function applyGroupStyles(): void {
@@ -98,10 +99,19 @@ const viewer = new Viewer(canvas, prefs, {
     el.hidden = false;
     el.textContent = `${t("measure.distance")} ${a} – ${b} : ${dist.toFixed(3)} Å（${t("measure.again")}）`;
   },
+  onBondPick: (step) => {
+    const hint = document.getElementById("bond-hint")!;
+    const span = hint.querySelector("span")!;
+    span.textContent = step === 1 ? t("view.bondPick2") : t("view.bondHint");
+  },
+  onBondAdded: () => {
+    updateFileStatus();
+  },
 });
 
 // ----------------------------------------------------------------- tabs
-const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".tab-btn"));
+// Only buttons with a data-tab drive the tab panels (excludes lang-toggle, bond).
+const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".tab-btn[data-tab]"));
 const panels = Array.from(document.querySelectorAll<HTMLElement>(".tab-panel"));
 let activeTab: string | null = "file";
 function setTab(tab: string | null): void {
@@ -180,6 +190,9 @@ function updateFileStatus(): void {
     entry("CPs.pdb", !!data.cps, data.cps ? `${data.cps.atoms.length} CPs` : ""),
     entry("paths.pdb", !!data.paths, data.paths ? `${data.paths.atoms.length} pts / ${data.paths.polylines?.length ?? 0} paths` : ""),
     entry("CPprop.txt", !!data.cpProps, data.cpProps ? `${data.cpProps.length} CPs` : ""),
+    entry("output.txt", rdgLoadedPoints > 0, rdgLoadedPoints > 0 ? `${rdgLoadedPoints.toLocaleString()} pts` : ""),
+    entry("func1.cub", !!cubeFunc1, cubeFunc1 ? `${cubeFunc1.nx}×${cubeFunc1.ny}×${cubeFunc1.nz}` : ""),
+    entry("func2.cub", !!cubeFunc2, cubeFunc2 ? `${cubeFunc2.nx}×${cubeFunc2.ny}×${cubeFunc2.nz}` : ""),
   ].join("");
 }
 
@@ -803,6 +816,33 @@ function savePNG(transparent: boolean): void {
 document.getElementById("view-png")!.addEventListener("click", () => savePNG(false));
 document.getElementById("view-png-alpha")!.addEventListener("click", () => savePNG(true));
 
+// Bond-add mode.
+const bondBtn = document.getElementById("view-bond") as HTMLButtonElement;
+const bondHint = document.getElementById("bond-hint")!;
+bondBtn.addEventListener("click", () => {
+  const on = !viewer.isBonding();
+  // bond and measure modes are mutually exclusive
+  if (on && viewer.isMeasuring()) {
+    viewer.setMeasureMode(false);
+    document.getElementById("view-measure")!.classList.remove("active");
+    document.getElementById("measure-hint")!.hidden = true;
+  }
+  viewer.setBondMode(on);
+  bondBtn.classList.toggle("active", on);
+  bondHint.hidden = !on;
+  if (on) bondHint.querySelector("span")!.textContent = t("view.bondHint");
+});
+document.getElementById("bond-undo")!.addEventListener("click", () => {
+  const bonds = viewer.getManualBonds();
+  bonds.pop();
+  viewer.setManualBonds(bonds, data.mol);
+  updateFileStatus();
+});
+document.getElementById("bond-clear")!.addEventListener("click", () => {
+  viewer.setManualBonds([], data.mol);
+  updateFileStatus();
+});
+
 // ----------------------------------------------------------------- rendering tab
 function renderOptions(): { scale: number; transparent: boolean; fog: boolean } {
   const scale = parseInt((document.getElementById("render-scale") as HTMLSelectElement).value, 10);
@@ -831,7 +871,148 @@ document.getElementById("render-download")!.addEventListener("click", () => {
   a.href = url;
   a.download = opts.transparent ? "supramolyze_render_transparent.png" : "supramolyze_render.png";
   a.click();
+
+  // Optionally export selected legends, each as its own PNG.
+  if ((document.getElementById("render-legend") as HTMLInputElement).checked) {
+    const wantCp = (document.getElementById("render-legend-cp") as HTMLInputElement).checked;
+    const wantNci = (document.getElementById("render-legend-nci") as HTMLInputElement).checked;
+    const saved: string[] = [];
+    if (wantCp) {
+      const u = renderCpLegendImage(opts.scale, opts.transparent);
+      if (u) { downloadDataUrl(u, "supramolyze_legend_cp.png"); saved.push("cp"); }
+    }
+    if (wantNci) {
+      const u = renderNciLegendImage(opts.scale, opts.transparent);
+      if (u) { downloadDataUrl(u, "supramolyze_legend_nci.png"); saved.push("nci"); }
+    }
+    if (saved.length === 0) alert(t("render.noLegend"));
+  }
 });
+
+function downloadDataUrl(url: string, filename: string): void {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+}
+
+/** Pick a text colour that reads on the (opaque) background, else black. */
+function legendTextColor(transparent: boolean): string {
+  if (transparent) return "#000000";
+  return isDarkColor(prefs.backgroundColor) ? "#ffffff" : "#000000";
+}
+
+/** CP legend (visible CP kinds + paths + groups). Null if nothing to show. */
+function renderCpLegendImage(scale: number, transparent: boolean): string | null {
+  interface Row { shape: CPShape | "line"; color: string; label: string }
+  const rows: Row[] = [];
+  const kinds: Array<[CPKind, string, string]> = [
+    ["NCP", t("cp.ncpShort"), "toggle-ncp"],
+    ["BCP", t("cp.bcpShort"), "toggle-bcp"],
+    ["RCP", t("cp.rcpShort"), "toggle-rcp"],
+    ["CCP", t("cp.ccpShort"), "toggle-ccp"],
+  ];
+  for (const [k, label, toggle] of kinds) {
+    if (!checkbox(toggle)) continue;
+    const s = prefs.cpStyles[k as CPStyleKind];
+    rows.push({ shape: s?.shape ?? "sphere", color: s?.color ?? "#aaaaaa", label });
+  }
+  if (data.paths && checkbox("toggle-paths")) {
+    rows.push({ shape: "line", color: prefs.pathColor, label: t("legend.paths") });
+  }
+  for (const g of groups.list()) {
+    if (g.members.length > 0) rows.push({ shape: g.style.shape, color: g.style.color, label: g.name });
+  }
+  if (rows.length === 0) return null;
+
+  const pad = 16, rowH = 22, swatch = 14, fontPx = 14, width = 320;
+  const height = pad * 2 + rows.length * rowH;
+  const { ctx, canvas } = makeLegendCanvas(width, height, scale, transparent);
+  const textColor = legendTextColor(transparent);
+  ctx.font = `${fontPx}px sans-serif`;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  let y = pad;
+  for (const row of rows) {
+    const cx = pad + swatch / 2, cy = y + rowH / 2;
+    ctx.fillStyle = row.color;
+    if (row.shape === "line") ctx.fillRect(pad, cy - 2, swatch, 4);
+    else if (row.shape === "sphere") { ctx.beginPath(); ctx.arc(cx, cy, swatch / 2, 0, Math.PI * 2); ctx.fill(); }
+    else if (row.shape === "cube") ctx.fillRect(pad, cy - swatch / 2, swatch, swatch);
+    else { ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); ctx.fillRect(-swatch / 2.6, -swatch / 2.6, swatch / 1.3, swatch / 1.3); ctx.restore(); }
+    ctx.fillStyle = textColor;
+    ctx.fillText(row.label, pad + swatch + 8, cy);
+    y += rowH;
+  }
+  return canvas.toDataURL("image/png");
+}
+
+/** NCI colour-bar legend. Null if no iso-surface is currently shown. */
+function renderNciLegendImage(scale: number, transparent: boolean): string | null {
+  const nciOn = viewer.hasNCISurface() && (document.getElementById("nci-visible") as HTMLInputElement).checked;
+  if (!nciOn) return null;
+
+  const pad = 16, width = 320, barH = 130, keyH = 18 * 3;
+  const height = pad * 2 + barH + 16 + keyH;
+  const { ctx, canvas } = makeLegendCanvas(width, height, scale, transparent);
+  const textColor = legendTextColor(transparent);
+  const barX = pad, barY = pad, barW = 16;
+  const steps = 64;
+  for (let s = 0; s < steps; s++) {
+    const tpos = 1 - s / (steps - 1);
+    const [r, g, b] = nciColor01(tpos);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(barX, barY + (s / steps) * barH, barW, barH / steps + 1);
+  }
+  ctx.strokeStyle = textColor;
+  ctx.strokeRect(barX, barY, barW, barH);
+  ctx.fillStyle = textColor;
+  ctx.font = `13px sans-serif`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const cmax = parseFloat((document.getElementById("nci-cmax") as HTMLInputElement).value);
+  const cmin = parseFloat((document.getElementById("nci-cmin") as HTMLInputElement).value);
+  ctx.fillText("sign(λ₂)ρ", barX, barY - 2);
+  ctx.fillText((cmax >= 0 ? "+" : "") + cmax.toFixed(3), barX + barW + 6, barY + 6);
+  ctx.fillText("0", barX + barW + 6, barY + barH / 2);
+  ctx.fillText(cmin.toFixed(3), barX + barW + 6, barY + barH - 6);
+  let ky = barY + barH + 18;
+  const keys: Array<[string, string]> = [
+    ["#0000ff", t("nci.keyBlue")],
+    ["#00ff00", t("nci.keyGreen")],
+    ["#ff0000", t("nci.keyRed")],
+  ];
+  for (const [col, label] of keys) {
+    ctx.fillStyle = col;
+    ctx.fillRect(barX, ky - 6, 11, 11);
+    ctx.fillStyle = textColor;
+    ctx.fillText(label, barX + 18, ky);
+    ky += 18;
+  }
+  return canvas.toDataURL("image/png");
+}
+
+function makeLegendCanvas(width: number, height: number, scale: number, transparent: boolean): { ctx: CanvasRenderingContext2D; canvas: HTMLCanvasElement } {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(scale, scale);
+  if (!transparent) {
+    ctx.fillStyle = prefs.backgroundColor;
+    ctx.fillRect(0, 0, width, height);
+  }
+  return { ctx, canvas };
+}
+
+/** Rough luminance test to pick black/white legend text on a background. */
+function isDarkColor(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return true;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 128;
+}
 
 // Disable the "フォグを反映" checkbox when transparent background is chosen.
 document.getElementById("render-bg")!.addEventListener("change", (e) => {
@@ -839,6 +1020,19 @@ document.getElementById("render-bg")!.addEventListener("change", (e) => {
   const fogChk = document.getElementById("render-fog") as HTMLInputElement;
   fogChk.disabled = transparent;
 });
+
+// Legend sub-tree: enabled only when the parent "export legend" is checked.
+const legendParent = document.getElementById("render-legend") as HTMLInputElement;
+const legendTree = document.getElementById("render-legend-tree")!;
+function syncLegendTree(): void {
+  const on = legendParent.checked;
+  legendTree.classList.toggle("disabled", !on);
+  legendTree.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((c) => {
+    c.disabled = !on;
+  });
+}
+legendParent.addEventListener("change", syncLegendTree);
+syncLegendTree();
 
 // ----------------------------------------------------------------- layout switch
 const appEl = document.getElementById("app")!;
@@ -914,6 +1108,7 @@ function scatterConfigFromInputs(): ScatterConfig {
     colorMin: n("sc-cmin", DEFAULT_SCATTER.colorMin),
     colorMax: n("sc-cmax", DEFAULT_SCATTER.colorMax),
     pointSize: n("sc-psize", DEFAULT_SCATTER.pointSize),
+    fontScale: n("sc-font", DEFAULT_SCATTER.fontScale),
   };
 }
 
@@ -924,7 +1119,7 @@ document.getElementById("scatter-settings-btn")!.addEventListener("click", () =>
 
 // Live-apply color/axis/point-size changes (re-draw only; no re-parse needed
 // except maxPoints, which the hint explains).
-["sc-xmin", "sc-xmax", "sc-ymin", "sc-ymax", "sc-cmin", "sc-cmax", "sc-psize"].forEach((id) =>
+["sc-xmin", "sc-xmax", "sc-ymin", "sc-ymax", "sc-cmin", "sc-cmax", "sc-psize", "sc-font"].forEach((id) =>
   document.getElementById(id)!.addEventListener("input", () => {
     scatter.setConfig(scatterConfigFromInputs());
   }),
@@ -962,6 +1157,8 @@ async function loadRDG(file: File): Promise<void> {
     if (d.type === "done") {
       scatter.resize();
       scatter.setData(d.x as Float32Array, d.y as Float32Array);
+      rdgLoadedPoints = d.total as number;
+      updateFileStatus();
       status.textContent = `${t("scatter.shown")} ${d.x.length.toLocaleString()} ${t("scatter.pts")} / ${t("scatter.inRange")} ${d.kept.toLocaleString()} / ${t("scatter.total")} ${d.total.toLocaleString()}`;
       worker.terminate();
     }
@@ -1002,6 +1199,7 @@ async function loadCube(file: File, which: "func1" | "func2"): Promise<void> {
     const grid = parseCube(await file.text());
     if (which === "func1") cubeFunc1 = grid;
     else cubeFunc2 = grid;
+    updateFileStatus();
     nciStatus.textContent =
       `${which === "func1" ? "func1" : "func2"} ${t("nci.loaded")} (${grid.nx}×${grid.ny}×${grid.nz})` +
       (cubeFunc1 && cubeFunc2 ? t("nci.pressBuild") : "");
@@ -1098,12 +1296,18 @@ document.getElementById("view-legend-toggle")!.addEventListener("click", () => {
   el.style.display = el.style.display === "none" ? "" : "none";
 });
 
-// Esc also exits measure mode.
+// Esc exits measure / bond modes.
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && viewer.isMeasuring()) {
+  if (e.key !== "Escape") return;
+  if (viewer.isMeasuring()) {
     viewer.setMeasureMode(false);
     measureBtn.classList.remove("active");
     document.getElementById("measure-hint")!.hidden = true;
+  }
+  if (viewer.isBonding()) {
+    viewer.setBondMode(false);
+    bondBtn.classList.remove("active");
+    bondHint.hidden = true;
   }
 });
 
@@ -1272,6 +1476,7 @@ interface SessionFile {
   groups: ReturnType<GroupStore["list"]>;
   activeGroup: string | null;
   selected: number[];
+  manualBonds?: { a: number; b: number }[];
 }
 
 document.getElementById("session-save")!.addEventListener("click", () => {
@@ -1282,6 +1487,7 @@ document.getElementById("session-save")!.addEventListener("click", () => {
     groups: groups.list(),
     activeGroup: groups.getActiveId(),
     selected: Array.from(selected.keys()),
+    manualBonds: viewer.getManualBonds(),
   };
   downloadFile("supramolyze_session.json", JSON.stringify(session), "application/json");
 });
@@ -1309,6 +1515,9 @@ document.getElementById("session-save")!.addEventListener("click", () => {
       const cp = data.cpProps?.find((c) => c.number === n);
       if (cp) selected.set(n, cp);
     }
+
+    // Restore manual bonds before rebuilding the molecule.
+    viewer.setManualBonds(session.manualBonds ?? []);
 
     // Re-render everything.
     viewer.applyPreferences(prefs, data);

@@ -3,6 +3,7 @@
 All notable changes to Supramolyze are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+<<<<<<< HEAD
 ## [1.0.2] - 2026-12-03
 ### Added
 - Manual bonds: click two atoms to add a bond (for long bonds missed by
@@ -21,6 +22,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   panels.
 
 ## [1.0.1] - 2026-12-01
+=======
+## [1.0.1] - 2026-12-02
+>>>>>>> bc794ce917e57882c2534f8abfe95fd5eb7a30c1
 ### Added
 - Molecule drawing styles (ball-and-stick, stick/tube, wireframe, van der Waals)
   with per-style tuning (atom/bond/tube/line/VDW sizes).
@@ -29,7 +33,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - NCI iso-surface colour map with pure blue(min)/green(0)/red(max) and an
   on-screen colour-bar legend.
 - DOI via Zenodo: concept DOI 10.5281/zenodo.24723693 (all versions) and
-  version DOI 10.5281/zenodo.24723694; badge and citation in README.
+  version DOI 10.5281/zenodo.24739361; badge and citation in README.
 - Bilingual README/GUIDE (English + Japanese).
 - JOSS paper draft (`paper.md`, `paper.bib`).
 

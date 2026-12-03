@@ -183,7 +183,7 @@ If you use this software in research, please cite it via its archived release:
 > Zenodo. https://doi.org/10.5281/zenodo.24723693
 
 - Concept DOI (always latest): [10.5281/zenodo.24723693](https://doi.org/10.5281/zenodo.24723693)
-- This version (v1.0.1): [10.5281/zenodo.24723694](https://doi.org/10.5281/zenodo.24723694)
+- This version (v1.0.2): [10.5281/zenodo.24783195](https://doi.org/10.5281/zenodo.24783195)
 
 Machine-readable metadata is in [`CITATION.cff`](./CITATION.cff) (GitHub shows a
 "Cite this repository" button). Please also cite **Multiwfn** per its own

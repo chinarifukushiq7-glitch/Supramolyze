@@ -140,7 +140,7 @@ Chinari Fukushi ([ORCID 0009-0005-3341-7712](https://orcid.org/0009-0005-3341-77
 > Zenodo. https://doi.org/10.5281/zenodo.24723693
 
 - 全版共通 DOI（常に最新）: [10.5281/zenodo.24723693](https://doi.org/10.5281/zenodo.24723693)
-- この版 (v1.0.1): [10.5281/zenodo.24723694](https://doi.org/10.5281/zenodo.24723694)
+- この版 (v1.0.2): [10.5281/zenodo.24783195](https://doi.org/10.5281/zenodo.24783195)
 
 機械可読な引用情報は [`CITATION.cff`](./CITATION.cff) にあります
 （GitHub の「Cite this repository」ボタンで表示されます）。

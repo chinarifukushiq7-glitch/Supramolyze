@@ -4,6 +4,8 @@ All notable changes to Supramolyze are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.0.2] - 2026-12-03
+Zenodo version DOI: 10.5281/zenodo.24783195 (concept DOI: 10.5281/zenodo.24723693).
+
 ### Added
 - Manual bonds: click two atoms to add a bond (for long bonds missed by
   distance inference); undo last / clear all; saved in sessions.

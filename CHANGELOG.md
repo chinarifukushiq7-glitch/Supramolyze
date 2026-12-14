@@ -4,6 +4,8 @@ All notable changes to Supramolyze are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.0.3] - 2026-12-14
+Zenodo version DOI: 10.5281/zenodo.25197303 (concept DOI: 10.5281/zenodo.24723693).
+
 ### Added
 - NCI display clipping: restrict the iso-surface to spheres around chosen
   centres (CP / atom / midpoint of two centres), each with its own radius.

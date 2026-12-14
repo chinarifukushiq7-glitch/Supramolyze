@@ -107,6 +107,9 @@ const viewer = new Viewer(canvas, prefs, {
   onBondAdded: () => {
     updateFileStatus();
   },
+  onPick: (what) => {
+    handleClipPick(what);
+  },
 });
 
 // ----------------------------------------------------------------- tabs
@@ -1193,6 +1196,38 @@ let cubeFunc1: CubeGrid | null = null; // sign(λ2)ρ
 let cubeFunc2: CubeGrid | null = null; // RDG
 const nciStatus = document.getElementById("nci-status")!;
 
+// --- NCI clip region (spheres around CPs / atoms / midpoints) ---
+type ClipCenter =
+  | { id: string; kind: "cp"; number: number; radius: number }
+  | { id: string; kind: "atom"; serial: number; radius: number }
+  | { id: string; kind: "mid"; aLabel: string; a: [number, number, number]; b: [number, number, number]; radius: number };
+const clipCenters: ClipCenter[] = [];
+
+/** Resolve a clip centre to its current coordinates (Å), or null. */
+function clipCenterPos(c: ClipCenter): [number, number, number] | null {
+  if (c.kind === "cp") return viewer.getCPPosition(c.number);
+  if (c.kind === "atom") return viewer.getAtomPosition(c.serial);
+  // midpoint of the two stored points
+  return [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2, (c.a[2] + c.b[2]) / 2];
+}
+
+function clipLabel(c: ClipCenter): string {
+  if (c.kind === "cp") return `CP #${c.number}`;
+  if (c.kind === "atom") return `${t("nci.clipAtom")} #${c.serial}`;
+  return c.aLabel;
+}
+
+/** Build the {x,y,z,r} sphere list for the worker (clip disabled -> []). */
+function clipSpheres(): { x: number; y: number; z: number; r: number }[] {
+  if (!(document.getElementById("nci-clip-on") as HTMLInputElement).checked) return [];
+  const out: { x: number; y: number; z: number; r: number }[] = [];
+  for (const c of clipCenters) {
+    const p = clipCenterPos(c);
+    if (p) out.push({ x: p[0], y: p[1], z: p[2], r: c.radius });
+  }
+  return out;
+}
+
 async function loadCube(file: File, which: "func1" | "func2"): Promise<void> {
   nciStatus.textContent = `${file.name}${t("nci.loadingFile")}`;
   try {
@@ -1252,7 +1287,7 @@ function buildNCI(): void {
   // Transfer copies of the typed arrays (keep originals for re-builds).
   const rdg = cubeMsg(cubeFunc2);
   const sign = cubeMsg(cubeFunc1);
-  worker.postMessage({ rdg, sign, iso, colorMin: cmin, colorMax: cmax, step });
+  worker.postMessage({ rdg, sign, iso, colorMin: cmin, colorMax: cmax, step, clip: clipSpheres() });
 }
 
 function cubeMsg(g: CubeGrid) {
@@ -1270,6 +1305,123 @@ document.getElementById("nci-visible")!.addEventListener("change", (e) => {
   const cb = document.getElementById("nci-colorbar")!;
   cb.hidden = !(on && viewer.hasNCISurface());
 });
+
+// --- NCI clip region UI ---
+const clipPickBtn = document.getElementById("nci-clip-pick") as HTMLButtonElement;
+const clipMidBtn = document.getElementById("nci-clip-mid") as HTMLButtonElement;
+const clipBody = document.getElementById("nci-clip-body")!;
+
+function defaultClipRadius(): number {
+  const v = parseFloat((document.getElementById("nci-clip-radius") as HTMLInputElement).value);
+  return Number.isNaN(v) || v <= 0 ? 3.0 : v;
+}
+
+function syncClipEnabled(): void {
+  const on = (document.getElementById("nci-clip-on") as HTMLInputElement).checked;
+  clipBody.classList.toggle("disabled", !on);
+  clipBody.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button,input").forEach((el) => {
+    el.disabled = !on;
+  });
+}
+document.getElementById("nci-clip-on")!.addEventListener("change", syncClipEnabled);
+
+// Pick-centre mode: toggles the viewer's generic pick mode.
+clipPickBtn.addEventListener("click", () => {
+  const on = !viewer.isPicking();
+  viewer.setPickMode(on);
+  clipPickBtn.classList.toggle("active", on);
+  clipPickBtn.textContent = on ? t("nci.clipPicking") : t("nci.clipPick");
+});
+
+function handleClipPick(what: { kind: "cp"; number: number } | { kind: "atom"; serial: number }): void {
+  // Add the picked object as a centre with the default radius.
+  const r = defaultClipRadius();
+  const id = `c${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+  if (what.kind === "cp") clipCenters.push({ id, kind: "cp", number: what.number, radius: r });
+  else clipCenters.push({ id, kind: "atom", serial: what.serial, radius: r });
+  updateClipMidButton();
+  renderClipList();
+}
+
+function updateClipMidButton(): void {
+  // Enable "midpoint" when there are at least 2 centres to combine.
+  clipMidBtn.disabled =
+    !(document.getElementById("nci-clip-on") as HTMLInputElement).checked || clipCenters.length < 2;
+}
+
+// Midpoint of the last two centres in the list.
+clipMidBtn.addEventListener("click", () => {
+  if (clipCenters.length < 2) return;
+  const c1 = clipCenters[clipCenters.length - 2];
+  const c2 = clipCenters[clipCenters.length - 1];
+  const p1 = clipCenterPos(c1);
+  const p2 = clipCenterPos(c2);
+  if (!p1 || !p2) return;
+  const id = `c${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+  clipCenters.push({
+    id, kind: "mid",
+    aLabel: `${t("nci.clipMidOf")}: ${clipLabel(c1)} / ${clipLabel(c2)}`,
+    a: p1, b: p2, radius: defaultClipRadius(),
+  });
+  renderClipList();
+});
+
+function renderClipList(): void {
+  const container = document.getElementById("nci-clip-list")!;
+  if (clipCenters.length === 0) {
+    container.innerHTML = `<p class="hint">${t("nci.clipEmpty")}</p>`;
+    updateClipMidButton();
+    return;
+  }
+  container.innerHTML = clipCenters
+    .map(
+      (c) => `<div class="pref-row" data-clip="${c.id}">
+        <label>${escapeHtml(clipLabel(c))}</label>
+        <span>
+          <input type="number" class="clip-r" data-clip="${c.id}" step="0.5" min="0.5" value="${c.radius}" style="width:58px" /> Å
+          <button class="clip-del" data-clip="${c.id}" title="${t("f.delete")}">✕</button>
+        </span>
+      </div>`,
+    )
+    .join("");
+  container.querySelectorAll<HTMLInputElement>(".clip-r").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const c = clipCenters.find((x) => x.id === inp.dataset.clip);
+      if (c) c.radius = parseFloat(inp.value) || c.radius;
+      refreshClipSpheres();
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>(".clip-del").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = clipCenters.findIndex((x) => x.id === btn.dataset.clip);
+      if (i >= 0) clipCenters.splice(i, 1);
+      renderClipList();
+    });
+  });
+  updateClipMidButton();
+  refreshClipSpheres();
+}
+
+/** Refresh the translucent clip-sphere indicators in the 3D view. */
+function refreshClipSpheres(): void {
+  const show = (document.getElementById("nci-clip-show") as HTMLInputElement).checked;
+  const color = (document.getElementById("nci-clip-color") as HTMLInputElement).value;
+  const opacity = parseFloat((document.getElementById("nci-clip-opacity") as HTMLInputElement).value);
+  // Spheres follow the current centres (shown regardless of the clip-on state,
+  // so the user can preview placement before applying the clip).
+  const spheres: { x: number; y: number; z: number; r: number }[] = [];
+  for (const c of clipCenters) {
+    const p = clipCenterPos(c);
+    if (p) spheres.push({ x: p[0], y: p[1], z: p[2], r: c.radius });
+  }
+  viewer.setClipSpheres(spheres, color, opacity, show);
+}
+["nci-clip-show", "nci-clip-color", "nci-clip-opacity"].forEach((id) =>
+  document.getElementById(id)!.addEventListener("input", refreshClipSpheres),
+);
+
+syncClipEnabled();
+renderClipList();
 
 /** Draw the NCI colour bar (blue=min, green=0, red=max) and show it. */
 function updateNCIColorbar(cmin: number, cmax: number, visible: boolean): void {
@@ -1308,6 +1460,11 @@ document.addEventListener("keydown", (e) => {
     viewer.setBondMode(false);
     bondBtn.classList.remove("active");
     bondHint.hidden = true;
+  }
+  if (viewer.isPicking()) {
+    viewer.setPickMode(false);
+    clipPickBtn.classList.remove("active");
+    clipPickBtn.textContent = t("nci.clipPick");
   }
 });
 

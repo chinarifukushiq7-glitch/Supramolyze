@@ -22,6 +22,8 @@ export interface ViewerCallbacks {
   onBondPick?: (step: number, serial: number) => void;
   /** A manual bond was added (atom serials). */
   onBondAdded?: (a: number, b: number) => void;
+  /** Generic pick mode: reports a clicked atom or CP. */
+  onPick?: (what: { kind: "atom"; serial: number } | { kind: "cp"; number: number }) => void;
 }
 
 export class Viewer {
@@ -77,6 +79,9 @@ export class Viewer {
   // and they stay visible even when their CP kind's layer is toggled off.
   private groupedCPGroup = new THREE.Group();
 
+  // Visual indicators of the NCI clip spheres.
+  private clipSphereGroup = new THREE.Group();
+
   // Measurement mode (pick two points, show distance).
   private measureMode = false;
   private measureGroup = new THREE.Group();
@@ -85,6 +90,9 @@ export class Viewer {
   // Bond-add mode (pick two atoms to create a manual bond).
   private bondMode = false;
   private bondFirstAtom = -1; // atom index of the first pick
+
+  // Generic pick mode: click an atom or CP and report it (used for NCI clip centres).
+  private pickMode = false;
 
   // Picking helpers for atoms (molecule) in addition to CPs.
   private molAtomMeshes: THREE.Mesh[] = [];
@@ -112,7 +120,7 @@ export class Viewer {
 
     this.scene.add(
       this.molGroup, this.pathGroup, this.labelGroup, this.measureGroup,
-      this.nciGroup, this.groupedCPGroup,
+      this.nciGroup, this.groupedCPGroup, this.clipSphereGroup,
     );
     for (const g of Object.values(this.cpGroups)) this.scene.add(g);
 
@@ -578,8 +586,50 @@ export class Viewer {
     this.nciMesh = null;
   }
 
+  /**
+   * Draw (or hide) translucent indicator spheres for the NCI clip region.
+   * centres are in Angstrom; colour is hex; opacity 0..1; visible toggles all.
+   */
+  setClipSpheres(
+    spheres: { x: number; y: number; z: number; r: number }[],
+    color: string,
+    opacity: number,
+    visible: boolean,
+  ): void {
+    this.clearGroup(this.clipSphereGroup);
+    this.clipSphereGroup.visible = visible;
+    if (!visible) return;
+    const geo = new THREE.SphereGeometry(1, 32, 24);
+    for (const s of spheres) {
+      const mat = new THREE.MeshPhongMaterial({
+        color: new THREE.Color(color),
+        transparent: true,
+        opacity,
+        depthWrite: false, // so the molecule shows through cleanly
+        side: THREE.DoubleSide,
+        shininess: 30,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.scale.setScalar(s.r);
+      mesh.position.set(s.x, s.y, s.z);
+      this.clipSphereGroup.add(mesh);
+    }
+  }
+
   hasNCISurface(): boolean {
     return this.nciMesh !== null;
+  }
+
+  /** World position (Angstrom) of a CP by its number, or null if absent. */
+  getCPPosition(number: number): [number, number, number] | null {
+    const v = this.cpCoords[number - 1];
+    return v ? [v.x, v.y, v.z] : null;
+  }
+
+  /** World position (Angstrom) of a molecule atom by serial, or null. */
+  getAtomPosition(serial: number): [number, number, number] | null {
+    const a = this.molAtoms.find((m) => m.serial === serial);
+    return a ? [a.x, a.y, a.z] : null;
   }
 
   // ------------------------------------------------- camera presets
@@ -687,6 +737,31 @@ export class Viewer {
 
   isBonding(): boolean {
     return this.bondMode;
+  }
+
+  setPickMode(on: boolean): void {
+    this.pickMode = on;
+  }
+
+  isPicking(): boolean {
+    return this.pickMode;
+  }
+
+  /** In pick mode, report the clicked CP (priority) or atom via onPick. */
+  private handlePickMode(e: MouseEvent): void {
+    const cp = this.pickCP(e);
+    if (cp) {
+      this.callbacks.onPick?.({ kind: "cp", number: cp.number });
+      return;
+    }
+    const ndc = this.toNDC(e);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.molAtomMeshes, false);
+    if (hits.length > 0) {
+      const idx = hits[0].object.userData.atomIndex as number;
+      const serial = this.molAtoms[idx]?.serial;
+      if (serial !== undefined) this.callbacks.onPick?.({ kind: "atom", serial });
+    }
   }
 
   /** Replace the manual-bond list (serial pairs) and redraw the molecule. */
@@ -953,6 +1028,10 @@ export class Viewer {
   }
 
   private handleClick(e: MouseEvent): void {
+    if (this.pickMode) {
+      this.handlePickMode(e);
+      return;
+    }
     if (this.bondMode) {
       this.handleBondClick(e, this.currentMol);
       return;

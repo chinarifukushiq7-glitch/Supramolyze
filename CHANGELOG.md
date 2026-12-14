@@ -3,6 +3,15 @@
 All notable changes to Supramolyze are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] - 2026-12-14
+### Added
+- NCI display clipping: restrict the iso-surface to spheres around chosen
+  centres (CP / atom / midpoint of two centres), each with its own radius.
+  Pick centres by clicking in the viewer; union of spheres defines the region.
+- Smooth clip boundary: triangles are cut exactly at the sphere surface.
+- Optional display of the clip spheres in the 3D view, with adjustable colour
+  and opacity (low by default so the structure stays visible).
+
 ## [1.0.2] - 2026-12-03
 Zenodo version DOI: 10.5281/zenodo.24783195 (concept DOI: 10.5281/zenodo.24723693).
 

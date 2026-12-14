@@ -125,6 +125,36 @@
               等値面を生成 / 更新
             </button>
             <p class="hint" id="nci-status" style="margin:4px 0 0"></p>
+            <div class="nci-clip">
+              <label><input type="checkbox" id="nci-clip-on" /> <span data-i18n="nci.clipOn">表示範囲を球で制限する</span></label>
+              <div id="nci-clip-body" class="legend-tree">
+                <p class="hint" data-i18n="nci.clipHint" style="margin:2px 0 6px">
+                  中心（CP/原子/中点）と半径を指定した球の内側だけに等値面を描きます。
+                </p>
+                <div class="nci-clip-add">
+                  <button id="nci-clip-pick" data-i18n="nci.clipPick">画面で中心を追加</button>
+                  <button id="nci-clip-mid" data-i18n="nci.clipMid" disabled>選択2点の中点を追加</button>
+                </div>
+                <div class="pref-row">
+                  <label data-i18n="nci.clipRadius">既定の半径 (Å)</label>
+                  <input type="number" id="nci-clip-radius" step="0.5" min="0.5" value="3.0" style="width:70px" />
+                </div>
+                <div id="nci-clip-list"></div>
+                <hr style="border-color:var(--panel-border);margin:8px 0" />
+                <label><input type="checkbox" id="nci-clip-show" /> <span data-i18n="nci.clipShow">球を画面に表示する</span></label>
+                <div class="pref-row">
+                  <label data-i18n="nci.clipSphereColor">球の色</label>
+                  <input type="color" id="nci-clip-color" value="#66ccff" />
+                </div>
+                <div class="pref-row">
+                  <label data-i18n="nci.clipSphereOpacity">球の不透明度</label>
+                  <input type="range" id="nci-clip-opacity" min="0.05" max="0.8" step="0.05" value="0.2" />
+                </div>
+                <p class="hint" data-i18n="nci.clipApply" style="margin:4px 0 0">
+                  ※ 等値面は「生成 / 更新」で反映。球の表示・色・不透明度は即時反映されます。
+                </p>
+              </div>
+            </div>
             <hr />
             <h4 data-i18n="layers.unitHeading">エネルギー密度の単位</h4>
             <div class="pref-row">

@@ -3,6 +3,15 @@
 All notable changes to Supramolyze are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-15
+### Added
+- Multiwfn integration (desktop/Electron, Windows): in the New file tab, set the
+  Multiwfn folder and a .fchk, then run AIM or NCI/RDG directly from the app
+  (non-interactive stdin key sequences) and auto-load the produced files.
+  NCI grid quality selectable; live log of Multiwfn output.
+- Save produced files to a chosen folder: pick a destination and copy the
+  outputs there, manually or automatically after each run.
+
 ## [1.0.3] - 2026-12-14
 Zenodo version DOI: 10.5281/zenodo.25197303 (concept DOI: 10.5281/zenodo.24723693).
 

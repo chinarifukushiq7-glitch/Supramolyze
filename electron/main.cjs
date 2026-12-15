@@ -1,6 +1,8 @@
 // Electron main process (CommonJS for broad electron compatibility).
-const { app, BrowserWindow, Menu, shell } = require("electron");
+const { app, BrowserWindow, Menu, shell, ipcMain, dialog } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs");
+const { spawn } = require("node:child_process");
 
 const isDev = !app.isPackaged && process.env.ELECTRON_START_URL;
 
@@ -78,8 +80,139 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// ----------------------------------------------------------------- Multiwfn
+// Run Multiwfn.exe with a fixed stdin key sequence and stream its stdout to
+// the renderer. Windows only. The .fchk is copied into the Multiwfn folder
+// first (mirrors the user's manual workflow), and outputs are produced there.
+
+function mwLog(line) {
+  const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+  if (win) win.webContents.send("mw:log", line);
+}
+
+function runMultiwfn(mwDir, args, stdinLines) {
+  return new Promise((resolve) => {
+    const exe = path.join(mwDir, "Multiwfn.exe");
+    if (!fs.existsSync(exe)) {
+      resolve({ ok: false, error: `Multiwfn.exe not found in ${mwDir}` });
+      return;
+    }
+    let child;
+    try {
+      child = spawn(exe, args, { cwd: mwDir, windowsHide: true });
+    } catch (e) {
+      resolve({ ok: false, error: String(e) });
+      return;
+    }
+    child.stdout.on("data", (d) => mwLog(d.toString()));
+    child.stderr.on("data", (d) => mwLog(d.toString()));
+    child.on("error", (e) => resolve({ ok: false, error: String(e) }));
+    child.on("close", (code) => resolve({ ok: code === 0, code }));
+    // Feed the key sequence (one entry per line). Append a few blank lines so a
+    // final unexpected prompt reads an empty line instead of hitting EOF (which
+    // Multiwfn reports as a fatal "end of file during read" error).
+    child.stdin.write(stdinLines.join("\n") + "\n\n\n");
+    child.stdin.end();
+  });
+}
+
+function registerMultiwfnIpc() {
+  ipcMain.handle("mw:pick-dir", async () => {
+    const r = await dialog.showOpenDialog({ properties: ["openDirectory"] });
+    return r.canceled ? null : r.filePaths[0];
+  });
+
+  ipcMain.handle("mw:pick-fchk", async () => {
+    const r = await dialog.showOpenDialog({
+      properties: ["openFile"],
+      filters: [{ name: "Gaussian fchk", extensions: ["fchk", "fch", "FChk"] }],
+    });
+    return r.canceled ? null : r.filePaths[0];
+  });
+
+  // AIM: copy the fchk into mwDir, run `Multiwfn.exe <fchk>` with the AIM key
+  // sequence on stdin. Produces CPprop.txt, CPs.pdb, mol.pdb, paths.pdb there.
+  ipcMain.handle("mw:run-aim", async (_e, { mwDir, fchkPath }) => {
+    try {
+      const base = path.basename(fchkPath);
+      const dest = path.join(mwDir, base);
+      if (path.resolve(fchkPath) !== path.resolve(dest)) fs.copyFileSync(fchkPath, dest);
+      // Same key sequence as AIM.txt, then explicit menu exits (0 -> q) so the
+      // process terminates instead of waiting for more stdin (avoids the
+      // "end of file during read, CONIN$" Fortran error).
+      const AIM = ["2","2","3","4","5","8","-4","6","0","-5","6","0","7","-1","-10","100","2","1","mol.pdb","0","q"];
+      mwLog(`\n=== AIM analysis: ${base} ===\n`);
+      const r = await runMultiwfn(mwDir, [base], AIM);
+      // Judge success by the produced files, not the exit code (Multiwfn may
+      // exit non-zero even when the output was written correctly).
+      const produced = ["CPprop.txt", "CPs.pdb", "mol.pdb", "paths.pdb"].every(
+        (n) => fs.existsSync(path.join(mwDir, n)),
+      );
+      return produced ? { ok: true } : { ok: false, error: r.error ?? `code ${r.code}` };
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+  });
+
+  // NCI/RDG: run Multiwfn (no arg), feed the fchk path then 20 -> 1 -> grid ->
+  // 2 (output.txt) -> 3 (cubes) -> 0 0 q. Produces output.txt, func1/func2.cub.
+  ipcMain.handle("mw:run-nci", async (_e, { mwDir, fchkPath, grid }) => {
+    try {
+      const base = path.basename(fchkPath);
+      const dest = path.join(mwDir, base);
+      if (path.resolve(fchkPath) !== path.resolve(dest)) fs.copyFileSync(fchkPath, dest);
+      const g = grid === 1 || grid === 3 ? String(grid) : "2";
+      const NCI = [base, "20", "1", g, "2", "3", "0", "0", "q"];
+      mwLog(`\n=== NCI/RDG analysis (grid ${g}): ${base} ===\n`);
+      const r = await runMultiwfn(mwDir, [], NCI);
+      const produced = ["output.txt", "func1.cub", "func2.cub"].every(
+        (n) => fs.existsSync(path.join(mwDir, n)),
+      );
+      return produced ? { ok: true } : { ok: false, error: r.error ?? `code ${r.code}` };
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+  });
+
+  // Read a produced output file (text) from the Multiwfn folder.
+  ipcMain.handle("mw:read-output", async (_e, { mwDir, name }) => {
+    try {
+      const p = path.join(mwDir, name);
+      if (!fs.existsSync(p)) return { ok: false, error: `${name} not found` };
+      return { ok: true, text: fs.readFileSync(p, "utf8") };
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+  });
+
+  // Pick a folder to save the produced outputs into.
+  ipcMain.handle("mw:pick-savedir", async () => {
+    const r = await dialog.showOpenDialog({ properties: ["openDirectory", "createDirectory"] });
+    return r.canceled ? null : r.filePaths[0];
+  });
+
+  // Copy produced output files from the Multiwfn folder to destDir.
+  ipcMain.handle("mw:save-outputs", async (_e, { mwDir, destDir, names }) => {
+    try {
+      if (!destDir) return { ok: false, error: "no destination" };
+      let copied = 0;
+      for (const name of names) {
+        const src = path.join(mwDir, name);
+        if (fs.existsSync(src)) {
+          fs.copyFileSync(src, path.join(destDir, name));
+          copied++;
+        }
+      }
+      return { ok: true, copied };
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+  });
+}
+
 app.whenReady().then(() => {
   buildMenu();
+  registerMultiwfnIpc();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

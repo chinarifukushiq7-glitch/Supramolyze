@@ -250,6 +250,33 @@ export const STRINGS: Dict = {
   },
   "groups.namePh": { ja: "グループ名 (例: π–π相互作用)", en: "Group name (e.g. π–π interaction)" },
 
+  // --- Multiwfn integration ---
+  "mw.heading": { ja: "Multiwfn 連携（デスクトップ版のみ）", en: "Multiwfn integration (desktop only)" },
+  "mw.hint": {
+    ja: ".fchk を選び、Multiwfn で AIM / NCI 計算を実行して結果を自動で読み込みます。",
+    en: "Pick a .fchk, run Multiwfn's AIM / NCI analysis, and load the results automatically.",
+  },
+  "mw.dir": { ja: "Multiwfn フォルダ", en: "Multiwfn folder" },
+  "mw.fchk": { ja: ".fchk ファイル", en: ".fchk file" },
+  "mw.pick": { ja: "選択", en: "Choose" },
+  "mw.grid": { ja: "NCI グリッド品質", en: "NCI grid quality" },
+  "mw.gridLow": { ja: "Low（粗い・速い）", en: "Low (coarse, fast)" },
+  "mw.gridMed": { ja: "Medium（標準）", en: "Medium (standard)" },
+  "mw.gridHigh": { ja: "High（高精細・遅い）", en: "High (fine, slow)" },
+  "mw.runAim": { ja: "AIM 解析を実行", en: "Run AIM analysis" },
+  "mw.runNci": { ja: "NCI/RDG を実行", en: "Run NCI/RDG" },
+  "mw.running": { ja: "実行中…（ログを参照）", en: "Running… (see log)" },
+  "mw.doneAim": { ja: "AIM 完了。結果を読み込みました。", en: "AIM done. Results loaded." },
+  "mw.doneNci": { ja: "NCI 完了。結果を読み込みました。「等値面を生成」で表示。", en: "NCI done. Results loaded. Use “Build iso-surface”." },
+  "mw.failed": { ja: "失敗: ", en: "Failed: " },
+  "mw.saveHeading": { ja: "出力ファイルの保存", en: "Save output files" },
+  "mw.saveDir": { ja: "保存先フォルダ", en: "Save folder" },
+  "mw.saveAuto": { ja: "計算後に自動で保存先へコピー", en: "Auto-copy to the save folder after a run" },
+  "mw.saveNow": { ja: "生成ファイルを保存先へコピー", en: "Copy produced files to the save folder" },
+  "mw.saved": { ja: "保存先へコピーしました", en: "Copied to the save folder" },
+  "mw.noSaveDir": { ja: "保存先フォルダを選択してください。", en: "Choose a save folder first." },
+  "mw.noOutputs": { ja: "保存する生成ファイルがありません（先に計算を実行）。", en: "No produced files to save (run a calculation first)." },
+
   // --- Lang toggle ---
   "lang.toggleTitle": { ja: "日本語 / English", en: "日本語 / English" },
 

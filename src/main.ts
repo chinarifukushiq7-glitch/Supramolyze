@@ -1772,3 +1772,140 @@ document.getElementById("lang-toggle")!.addEventListener("click", () => {
   renderRangeGroupSelect();
   renderSelection();
 });
+
+// ----------------------------------------------------------------- Multiwfn integration (desktop only)
+interface MwResult { ok: boolean; code?: number; error?: string; text?: string }
+interface MwApi {
+  isElectron?: boolean;
+  pickMultiwfnDir?: () => Promise<string | null>;
+  pickFchk?: () => Promise<string | null>;
+  runAIM?: (o: { mwDir: string; fchkPath: string }) => Promise<MwResult>;
+  runNCI?: (o: { mwDir: string; fchkPath: string; grid: number }) => Promise<MwResult>;
+  readOutput?: (o: { mwDir: string; name: string }) => Promise<MwResult>;
+  onMwLog?: (cb: (line: string) => void) => void;
+  pickSaveDir?: () => Promise<string | null>;
+  saveOutputs?: (o: { mwDir: string; destDir: string; names: string[] }) => Promise<{ ok: boolean; copied?: number; error?: string }>;
+}
+
+const AIM_FILES = ["CPprop.txt", "CPs.pdb", "mol.pdb", "paths.pdb"];
+const NCI_FILES = ["output.txt", "func1.cub", "func2.cub"];
+const mw = (window as unknown as { supramolyze?: MwApi }).supramolyze;
+
+if (mw?.isElectron && mw.runAIM) {
+  const section = document.getElementById("mw-section")!;
+  section.hidden = false;
+
+  const MW_DIR_KEY = "supramolyze.mwDir";
+  const MW_SAVE_KEY = "supramolyze.mwSaveDir";
+  let mwDir = localStorage.getItem(MW_DIR_KEY) || "";
+  let fchkPath = "";
+  let saveDir = localStorage.getItem(MW_SAVE_KEY) || "";
+  let lastOutputs: string[] = []; // files produced by the most recent run
+  const dirPathEl = document.getElementById("mw-dir-path")!;
+  const fchkPathEl = document.getElementById("mw-fchk-path")!;
+  const statusEl = document.getElementById("mw-status")!;
+  const logEl = document.getElementById("mw-log")!;
+  const btnAim = document.getElementById("mw-run-aim") as HTMLButtonElement;
+  const btnNci = document.getElementById("mw-run-nci") as HTMLButtonElement;
+
+  const saveDirEl = document.getElementById("mw-savedir-path")!;
+  const btnSaveNow = document.getElementById("mw-save-now") as HTMLButtonElement;
+  const autoSaveChk = document.getElementById("mw-save-auto") as HTMLInputElement;
+
+  if (mwDir) dirPathEl.textContent = mwDir;
+  if (saveDir) saveDirEl.textContent = saveDir;
+  mw.onMwLog?.((line) => {
+    logEl.textContent += line;
+    logEl.scrollTop = logEl.scrollHeight;
+  });
+
+  async function saveOutputsTo(names: string[]): Promise<void> {
+    if (!saveDir || names.length === 0) return;
+    const r = await mw!.saveOutputs!({ mwDir, destDir: saveDir, names });
+    if (r.ok) statusEl.textContent = `${t("mw.saved")} (${r.copied})`;
+    else statusEl.textContent = t("mw.failed") + (r.error ?? "");
+  }
+
+  document.getElementById("mw-pick-savedir")!.addEventListener("click", async () => {
+    const d = await mw!.pickSaveDir!();
+    if (d) { saveDir = d; localStorage.setItem(MW_SAVE_KEY, d); saveDirEl.textContent = d; }
+  });
+  btnSaveNow.addEventListener("click", async () => {
+    if (!saveDir) { statusEl.textContent = t("mw.noSaveDir"); return; }
+    if (lastOutputs.length === 0) { statusEl.textContent = t("mw.noOutputs"); return; }
+    await saveOutputsTo(lastOutputs);
+  });
+
+  function refreshMwButtons(): void {
+    const ready = !!mwDir && !!fchkPath;
+    btnAim.disabled = !ready;
+    btnNci.disabled = !ready;
+  }
+  refreshMwButtons();
+
+  document.getElementById("mw-pick-dir")!.addEventListener("click", async () => {
+    const d = await mw!.pickMultiwfnDir!();
+    if (d) { mwDir = d; localStorage.setItem(MW_DIR_KEY, d); dirPathEl.textContent = d; refreshMwButtons(); }
+  });
+  document.getElementById("mw-pick-fchk")!.addEventListener("click", async () => {
+    const f = await mw!.pickFchk!();
+    if (f) { fchkPath = f; fchkPathEl.textContent = f; refreshMwButtons(); }
+  });
+
+  // After a run, read the produced files from the Multiwfn folder and load them.
+  async function loadAimOutputs(): Promise<void> {
+    const files: Array<[string, (text: string) => void]> = [
+      ["CPprop.txt", (txt) => { data.cpProps = parseCPprop(txt); }],
+      ["CPs.pdb", (txt) => { data.cps = parsePdb(txt); }],
+      ["mol.pdb", (txt) => { data.mol = parsePdb(txt); }],
+      ["paths.pdb", (txt) => { data.paths = parsePdb(txt, { asPaths: true }); }],
+    ];
+    for (const [name, apply] of files) {
+      const r = await mw!.readOutput!({ mwDir, name });
+      if (r.ok && r.text) apply(r.text);
+    }
+    rebuildScene();
+    updateFileStatus();
+  }
+  async function loadNciOutputs(): Promise<void> {
+    const out = await mw!.readOutput!({ mwDir, name: "output.txt" });
+    if (out.ok && out.text) {
+      // Parse the RDG scatter via the worker path by writing to a Blob/File-like
+      // flow; simplest is to reuse loadRDG with a synthetic File.
+      const file = new File([out.text], "output.txt", { type: "text/plain" });
+      void loadRDG(file);
+    }
+    const f1 = await mw!.readOutput!({ mwDir, name: "func1.cub" });
+    const f2 = await mw!.readOutput!({ mwDir, name: "func2.cub" });
+    if (f1.ok && f1.text) cubeFunc1 = parseCube(f1.text);
+    if (f2.ok && f2.text) cubeFunc2 = parseCube(f2.text);
+    updateFileStatus();
+    nciStatus.textContent = cubeFunc1 && cubeFunc2 ? t("nci.pressBuild") : "";
+  }
+
+  btnAim.addEventListener("click", async () => {
+    statusEl.textContent = t("mw.running");
+    btnAim.disabled = true; btnNci.disabled = true;
+    const r = await mw!.runAIM!({ mwDir, fchkPath });
+    if (r.ok) {
+      statusEl.textContent = t("mw.doneAim");
+      lastOutputs = AIM_FILES;
+      await loadAimOutputs();
+      if (autoSaveChk.checked && saveDir) await saveOutputsTo(AIM_FILES);
+    } else statusEl.textContent = t("mw.failed") + (r.error ?? `code ${r.code}`);
+    refreshMwButtons();
+  });
+  btnNci.addEventListener("click", async () => {
+    const grid = parseInt((document.getElementById("mw-grid") as HTMLSelectElement).value, 10);
+    statusEl.textContent = t("mw.running");
+    btnAim.disabled = true; btnNci.disabled = true;
+    const r = await mw!.runNCI!({ mwDir, fchkPath, grid });
+    if (r.ok) {
+      statusEl.textContent = t("mw.doneNci");
+      lastOutputs = NCI_FILES;
+      await loadNciOutputs();
+      if (autoSaveChk.checked && saveDir) await saveOutputsTo(NCI_FILES);
+    } else statusEl.textContent = t("mw.failed") + (r.error ?? `code ${r.code}`);
+    refreshMwButtons();
+  });
+}

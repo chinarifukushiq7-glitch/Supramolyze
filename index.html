@@ -64,6 +64,50 @@
             <p class="hint" style="margin:4px 0 0" data-i18n="file.sessionHint">
               読み込んだ全ファイル・表示設定・CP グループを 1 つの .json に保存します。
             </p>
+
+            <!-- Multiwfn integration (desktop/Electron only) -->
+            <div id="mw-section" hidden>
+              <hr />
+              <h4 data-i18n="mw.heading">Multiwfn 連携（デスクトップ版のみ）</h4>
+              <p class="hint" data-i18n="mw.hint" style="margin:2px 0 6px">
+                .fchk を選び、Multiwfn で AIM / NCI 計算を実行して結果を自動で読み込みます。
+              </p>
+              <div class="pref-row">
+                <label data-i18n="mw.dir">Multiwfn フォルダ</label>
+                <button id="mw-pick-dir" data-i18n="mw.pick">選択</button>
+              </div>
+              <div id="mw-dir-path" class="hint" style="word-break:break-all;margin:2px 0 6px"></div>
+              <div class="pref-row">
+                <label data-i18n="mw.fchk">.fchk ファイル</label>
+                <button id="mw-pick-fchk" data-i18n="mw.pick">選択</button>
+              </div>
+              <div id="mw-fchk-path" class="hint" style="word-break:break-all;margin:2px 0 6px"></div>
+              <div class="pref-row">
+                <label data-i18n="mw.grid">NCI グリッド品質</label>
+                <select id="mw-grid">
+                  <option value="1" data-i18n="mw.gridLow">Low</option>
+                  <option value="2" selected data-i18n="mw.gridMed">Medium</option>
+                  <option value="3" data-i18n="mw.gridHigh">High</option>
+                </select>
+              </div>
+              <div class="export-buttons">
+                <button id="mw-run-aim" data-i18n="mw.runAim">AIM 解析を実行</button>
+                <button id="mw-run-nci" data-i18n="mw.runNci">NCI/RDG を実行</button>
+              </div>
+              <div id="mw-status" class="hint" style="margin:6px 0 2px"></div>
+              <pre id="mw-log"></pre>
+
+              <h4 data-i18n="mw.saveHeading" style="margin:10px 0 4px">出力ファイルの保存</h4>
+              <div class="pref-row">
+                <label data-i18n="mw.saveDir">保存先フォルダ</label>
+                <button id="mw-pick-savedir" data-i18n="mw.pick">選択</button>
+              </div>
+              <div id="mw-savedir-path" class="hint" style="word-break:break-all;margin:2px 0 6px"></div>
+              <label><input type="checkbox" id="mw-save-auto" /> <span data-i18n="mw.saveAuto">計算後に自動で保存先へコピー</span></label>
+              <div class="export-buttons">
+                <button id="mw-save-now" data-i18n="mw.saveNow">生成ファイルを保存先へコピー</button>
+              </div>
+            </div>
           </section>
 
           <!-- Layers panel -->

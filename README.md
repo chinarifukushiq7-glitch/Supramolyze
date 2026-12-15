@@ -183,8 +183,12 @@ If you use this software in research, please cite it via its archived release:
 > Zenodo. https://doi.org/10.5281/zenodo.24723693
 
 - Concept DOI (always latest): [10.5281/zenodo.24723693](https://doi.org/10.5281/zenodo.24723693)
-- This version (v1.0.3): [10.5281/zenodo.25197303](https://doi.org/10.5281/zenodo.25197303)
+- This version (v1.1.0): [10.5281/zenodo.25242288](https://doi.org/10.5281/zenodo.25242288)
 
 Machine-readable metadata is in [`CITATION.cff`](./CITATION.cff) (GitHub shows a
 "Cite this repository" button). Please also cite **Multiwfn** per its own
 citation policy when you use its analysis output.
+
+> Developed and tested with **Multiwfn 3.8 (dev)** on Windows. Other versions
+> may use slightly different menus/key sequences, so the Multiwfn integration
+> is not guaranteed to work unchanged on them.

@@ -140,8 +140,12 @@ Chinari Fukushi ([ORCID 0009-0005-3341-7712](https://orcid.org/0009-0005-3341-77
 > Zenodo. https://doi.org/10.5281/zenodo.24723693
 
 - 全版共通 DOI（常に最新）: [10.5281/zenodo.24723693](https://doi.org/10.5281/zenodo.24723693)
-- この版 (v1.0.3): [10.5281/zenodo.25197303](https://doi.org/10.5281/zenodo.25197303)
+- この版 (v1.1.0): [10.5281/zenodo.25242288](https://doi.org/10.5281/zenodo.25242288)
 
 機械可読な引用情報は [`CITATION.cff`](./CITATION.cff) にあります
 （GitHub の「Cite this repository」ボタンで表示されます）。
 解析元の **Multiwfn** を使用した場合は、その引用規定にも従ってください。
+
+> 本ソフトは **Multiwfn 3.8 (dev)**（Windows）環境で開発・動作確認しています。
+> 他バージョンではメニューやキー操作列が異なる場合があり、Multiwfn 連携が
+> そのまま動作する保証はありません。

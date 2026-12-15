@@ -230,7 +230,38 @@ single `.json`. "Load session" restores it (also handy for moving to another PC)
 
 ---
 
-## 17. Troubleshooting
+## 17. Running Multiwfn from the app (desktop / Windows)
+
+The **desktop (Electron) build on Windows** can run Multiwfn for you: pick a
+`.fchk`, run AIM or NCI/RDG, and the results load automatically. This needs a
+local Multiwfn install (developed and tested with **Multiwfn 3.8 (dev)**).
+
+1. Open the **New file** tab → **Multiwfn integration** section.
+2. **Multiwfn folder** → *Choose* and select the folder that contains
+   `Multiwfn.exe` (e.g. `...\Multiwfn_3.8_dev_bin_Win64`). The path is remembered.
+3. **.fchk file** → *Choose* your Gaussian `.fchk`. (It is copied into the
+   Multiwfn folder before running, so you do not need to place it there yourself.)
+4. **Run AIM analysis** → produces and auto-loads `CPprop.txt`, `CPs.pdb`,
+   `mol.pdb`, `paths.pdb`.
+5. **Run NCI/RDG** (choose grid quality Low / Medium / High) → produces and
+   auto-loads `output.txt`, `func1.cub`, `func2.cub`. Then use
+   *Layers → Build iso-surface* to show the NCI surface.
+6. The Multiwfn output is shown live in the log box; a status line reports
+   success or failure.
+
+**Saving the produced files**: set a **Save folder** and either tick
+*Auto-copy after a run* or press *Copy produced files to the save folder*.
+
+Notes:
+- You do **not** need to edit `AIM.bat` — the required key sequence is built in.
+- High grid quality takes longer; Medium is a good default.
+- Other Multiwfn versions may use different menus/keys, so success is not
+  guaranteed outside 3.8 (dev).
+- This feature is desktop-only (the browser version cannot launch programs).
+
+---
+
+## 18. Troubleshooting
 
 - **Black screen** — no files loaded yet; load data or the sample.
 - **`npm` not working (Windows)** — see the execution-policy note in 1-2.

@@ -4,7 +4,7 @@ All notable changes to Supramolyze are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.2.0] - 2026-12-01
-Zenodo version DOI: (to be added after release) (concept DOI: 10.5281/zenodo.24723693).
+Zenodo version DOI: 10.5281/zenodo.25287908 (concept DOI: 10.5281/zenodo.24723693).
 
 ### Added
 - Multiwfn IGMH analysis from the app (desktop/Windows): define two fragments by

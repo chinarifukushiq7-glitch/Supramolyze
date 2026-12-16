@@ -5,13 +5,14 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24723693.svg)](https://doi.org/10.5281/zenodo.24723693)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-A browser-based and desktop viewer for **QTAIM / NCI analysis** output from
+A browser-based and desktop viewer for **QTAIM / NCI / IGMH analysis** output from
 [Multiwfn](http://sobereva.com/multiwfn/). It renders the molecular structure,
-critical points and electron-density paths in 3D, draws NCI iso-surfaces from
-cube files, and plots the RDG scatter — all in one app, with no server required.
+critical points and electron-density paths in 3D, draws NCI and IGMH iso-surfaces
+from cube files, plots the RDG scatter, and quantifies non-covalent interaction
+contributions — all in one app, with no server required.
 
 Built with Three.js + Vite + TypeScript. A desktop build (Electron) is available
-for Windows and macOS.
+for Windows and macOS, and can run Multiwfn's AIM / NCI / IGMH analyses for you.
 
 For a step-by-step beginner's guide, see [`GUIDE.md`](./GUIDE.md)
 ([日本語](./GUIDE.ja.md)).
@@ -30,6 +31,15 @@ For a step-by-step beginner's guide, see [`GUIDE.md`](./GUIDE.md)
   bulk assignment, CSV / HTML export, and persistence across sessions.
 - **NCI iso-surface** from `func1.cub` / `func2.cub` (marching cubes), coloured
   by sign(λ₂)ρ.
+- **IGMH analysis** (desktop): define two fragments and run Multiwfn's IGMH; show
+  the δg iso-surface (δg_inter / δg_intra / δg, coloured by sign(λ₂)ρ) in the
+  Layers tab, with NCI and IGMH sharing one surface slot.
+- **Non-covalent contribution quantification**: parse `atmdg.txt` / `IBSIW.txt`
+  for ranked per-atom and atomic-pair δg / IBSIW contributions, and break the
+  total down **by interaction type** (π–π, CH–π, …) by defining atom sites and
+  pairing them. Exact re-summation of Multiwfn's pair δg values; CSV export.
+- **Colour atoms by δg contribution** from `atmdg.pdb` (or `atmdg.txt`), and an
+  **atom-number overlay** (Multiwfn atom indices) on the 3D structure.
 - **RDG scatter plot** from Multiwfn `output.txt`, handling very large files.
 - **Switchable layout** (3D only / split / scatter only) with a draggable divider.
 - **Camera**: unrestricted trackball rotation, perspective / orthographic
@@ -104,9 +114,14 @@ Files are detected by name:
 | `CPprop.txt` | CP properties (`.txt`) |
 | `func1.cub` / `func2.cub` | NCI cubes: sign(λ₂)ρ and RDG |
 | `output.txt` | RDG scatter data (name contains `output`) |
+| `dg_inter/dg_intra/dg.cub`, `sl2r.cub` | IGMH cubes: δg surfaces and sign(λ₂)ρ colour |
+| `atmdg.txt` / `IBSIW.txt` | IGMH per-atom / atomic-pair contribution tables |
+| `atmdg.pdb` | IGMH per-atom δg (PDB Occupancy = δg %, B-factor = δg × 10) |
 
 > The order of points in `CPs.pdb` is assumed to match the CP numbering
-> (1, 2, 3, …), which is how Multiwfn writes them.
+> (1, 2, 3, …), which is how Multiwfn writes them. Atom indices are assumed
+> consistent across `mol.pdb` / `atmdg.pdb` serials, the `atmdg.txt` "Atom N"
+> rows and the fragment specification — the standard Multiwfn numbering.
 
 ---
 
@@ -150,7 +165,10 @@ supramolyze/
    ├─ parseCPprop.ts     CPprop.txt parser
    ├─ parsePdb.ts        PDB parser (CONECT + distance inference)
    ├─ parseCube.ts       Gaussian cube parser
-   ├─ cubeWorker.ts      NCI iso-surface (marching cubes, WebWorker)
+   ├─ parseIgmhContrib.ts IGMH atmdg.txt / IBSIW.txt parser
+   ├─ igmhSites.ts       atom sites + interaction-type δg aggregation
+   ├─ nciColorMap.ts     shared NCI / δg colour maps
+   ├─ cubeWorker.ts      NCI / IGMH iso-surface (marching cubes, WebWorker)
    ├─ mcTables.ts        marching-cubes tables
    ├─ rdgWorker.ts       RDG scatter parsing (WebWorker)
    ├─ scatter.ts         RDG scatter rendering
@@ -183,7 +201,7 @@ If you use this software in research, please cite it via its archived release:
 > Zenodo. https://doi.org/10.5281/zenodo.24723693
 
 - Concept DOI (always latest): [10.5281/zenodo.24723693](https://doi.org/10.5281/zenodo.24723693)
-- This version (v1.1.0): [10.5281/zenodo.25242288](https://doi.org/10.5281/zenodo.25242288)
+- This version (v1.2.0): [10.5281/zenodo.25287908](https://doi.org/10.5281/zenodo.25287908)
 
 Machine-readable metadata is in [`CITATION.cff`](./CITATION.cff) (GitHub shows a
 "Cite this repository" button). Please also cite **Multiwfn** per its own

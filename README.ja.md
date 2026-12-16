@@ -5,12 +5,14 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24723693.svg)](https://doi.org/10.5281/zenodo.24723693)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[Multiwfn](http://sobereva.com/multiwfn/) の **QTAIM / NCI 解析**出力を、
+[Multiwfn](http://sobereva.com/multiwfn/) の **QTAIM / NCI / IGMH 解析**出力を、
 ブラウザ／デスクトップで可視化するビューアです。分子構造・臨界点・密度パスを
-3D 表示し、cube ファイルから NCI 等値面を描き、RDG 分散図も作成できます。
-すべて 1 つのアプリで完結し、サーバーは不要です。
+3D 表示し、cube ファイルから NCI・IGMH 等値面を描き、RDG 分散図を作成し、
+非共有結合性相互作用の寄与率も算出できます。すべて 1 つのアプリで完結し、
+サーバーは不要です。
 
-Three.js + Vite + TypeScript 製。デスクトップ版（Electron）は Windows / macOS に対応。
+Three.js + Vite + TypeScript 製。デスクトップ版（Electron）は Windows / macOS に対応し、
+Multiwfn の AIM / NCI / IGMH 解析をアプリから実行できます。
 
 はじめての方向けの操作ガイドは [`GUIDE.ja.md`](./GUIDE.ja.md)
 （[English](./GUIDE.md)）を参照してください。
@@ -27,6 +29,15 @@ Three.js + Vite + TypeScript 製。デスクトップ版（Electron）は Window
 - **CP グループ**（π–π, CH–π, H–H など）: グループごとの見た目、数値範囲での一括登録、
   CSV / HTML 書き出し、ブラウザ保存。
 - **NCI 等値面**: `func1.cub` / `func2.cub` から marching cubes で生成し、sign(λ₂)ρ で色付け。
+- **IGMH 解析**（デスクトップ版）: 2 つのフラグメントを定義して Multiwfn の IGMH を実行。
+  δg 等値面（δg_inter / δg_intra / δg、sign(λ₂)ρ で色付け）をレイヤータブで表示。
+  NCI と IGMH は同一スロットで切り替え表示。
+- **非共有結合性相互作用の寄与率**: `atmdg.txt` / `IBSIW.txt` から原子別・原子ペア別
+  δg / IBSIW 寄与をランキング表示。原子部位を定義し、部位ペアを
+  **相互作用タイプ**（π–π, CH–π など）として登録すると、寄与率を自動集計。
+  Multiwfn のペア δg の部分和で算出するため追加の近似なし。CSV 出力対応。
+- **原子を δg 寄与で色付け**: `atmdg.pdb`（または `atmdg.txt`）の寄与で分子を着色
+  （薄灰→橙→赤）。**原子番号オーバーレイ**（Multiwfn 原子番号）も表示可能。
 - **RDG 分散図**: Multiwfn の `output.txt` から描画（大容量ファイル対応）。
 - **レイアウト切替**（3D のみ / 分割 / 分散図のみ）、境界ドラッグで比率調整。
 - **カメラ**: 制限なしのトラックボール回転、遠近法／平行投影、光源・フォグ調整。
@@ -92,9 +103,14 @@ npm run dist:mac         # macOS 用（Mac 上で実行）
 | `CPprop.txt` | CP の物性値（`.txt`） |
 | `func1.cub` / `func2.cub` | NCI cube: sign(λ₂)ρ と RDG |
 | `output.txt` | RDG 分散図データ（名前に `output` を含む） |
+| `dg_inter/dg_intra/dg.cub`, `sl2r.cub` | IGMH cube: δg 等値面と sign(λ₂)ρ 着色用 |
+| `atmdg.txt` / `IBSIW.txt` | IGMH の原子別・原子ペア別 寄与率テーブル |
+| `atmdg.pdb` | IGMH の原子別 δg（PDB Occupancy=δg%、B-factor=δg×10） |
 
 > `CPs.pdb` の点の並び順は CP 番号（1, 2, 3, …）と一致している前提です
-> （Multiwfn の標準出力はこの順序）。
+> （Multiwfn の標準出力はこの順序）。原子番号は `mol.pdb` / `atmdg.pdb` の
+> シリアル、`atmdg.txt` の「Atom N」、フラグメント指定で一致している前提です
+> （Multiwfn の標準の番号付け）。
 
 ---
 
@@ -140,7 +156,7 @@ Chinari Fukushi ([ORCID 0009-0005-3341-7712](https://orcid.org/0009-0005-3341-77
 > Zenodo. https://doi.org/10.5281/zenodo.24723693
 
 - 全版共通 DOI（常に最新）: [10.5281/zenodo.24723693](https://doi.org/10.5281/zenodo.24723693)
-- この版 (v1.1.0): [10.5281/zenodo.25242288](https://doi.org/10.5281/zenodo.25242288)
+- この版 (v1.2.0): [10.5281/zenodo.25287908](https://doi.org/10.5281/zenodo.25287908)
 
 機械可読な引用情報は [`CITATION.cff`](./CITATION.cff) にあります
 （GitHub の「Cite this repository」ボタンで表示されます）。

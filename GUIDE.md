@@ -10,8 +10,8 @@ just follow the steps in order.
 
 ## 0. What this tool does
 
-Supramolyze lets you view **QTAIM (AIM) analysis** results from Multiwfn in 3D.
-It reads these files:
+Supramolyze lets you view **QTAIM (AIM), NCI and IGMH analysis** results from
+Multiwfn in 3D. It reads these files:
 
 | File | Contents |
 |---|---|
@@ -19,9 +19,13 @@ It reads these files:
 | `CPs.pdb`    | Critical-point (CP) positions |
 | `paths.pdb`  | Electron-density paths (bond paths, etc.) |
 | `CPprop.txt` | Properties of each CP (ρ(r), etc.) |
+| `func1/func2.cub`, `output.txt` | NCI iso-surface + RDG scatter |
+| `dg_*.cub`, `sl2r.cub`, `atmdg.txt`, `IBSIW.txt`, `atmdg.pdb` | IGMH surface + contributions |
 
 You can rotate and zoom the molecule and CPs, click a CP to read its numbers,
-and colour-code CPs by interaction type.
+colour-code CPs by interaction type, draw NCI / IGMH iso-surfaces, and quantify
+non-covalent interaction contributions (overall, per atom, and by interaction
+type such as π–π or CH–π).
 
 > **Quick terminology**
 > - **CP (critical point)**: a point where the density gradient is zero. Four kinds:
@@ -246,7 +250,8 @@ local Multiwfn install (developed and tested with **Multiwfn 3.8 (dev)**).
 5. **Run NCI/RDG** (choose grid quality Low / Medium / High) → produces and
    auto-loads `output.txt`, `func1.cub`, `func2.cub`. Then use
    *Layers → Build iso-surface* to show the NCI surface.
-6. The Multiwfn output is shown live in the log box; a status line reports
+6. **Run IGMH** — see the IGMH section just below.
+7. The Multiwfn output is shown live in the log box; a status line reports
    success or failure.
 
 **Saving the produced files**: set a **Save folder** and either tick
@@ -259,9 +264,92 @@ Notes:
   guaranteed outside 3.8 (dev).
 - This feature is desktop-only (the browser version cannot launch programs).
 
+> **Already have the output files?** You do not need the desktop build to view
+> them: in the **New file** tab, drag & drop the whole set (AIM, NCI and/or IGMH
+> files, including `atmdg.txt` / `IBSIW.txt` / `atmdg.pdb`). The loaded-file
+> status is grouped by analysis type (AIM / NCI / IGMH) so you can see what is in.
+
 ---
 
-## 18. Troubleshooting
+## 18. IGMH analysis (desktop / Windows)
+
+IGMH describes the non-covalent interaction between **two fragments**. Run it
+from the **New file** tab → **IGMH analysis** section:
+
+1. Enter **Fragment 1** and **Fragment 2** as atom indices in Multiwfn format
+   (e.g. `1-79,140-163,204,205` and `80-139,164-203`).
+2. Choose the **IGMH grid quality** (Low / Medium / High) — this is the grid for
+   the δg iso-surface cubes.
+3. Choose the **Contribution grid** (Medium / High / Ultrafine / Perfect,
+   default Medium) — this is the integration grid for the per-atom / per-pair
+   contribution (Multiwfn option 6). Medium is accurate enough for IGMH.
+4. Press **Run IGMH**. It produces and loads:
+   - the scatter (`output.txt`) and the cubes `dg_inter.cub`, `dg_intra.cub`,
+     `dg.cub`, `sl2r.cub`;
+   - the contribution files `atmdg.txt`, `IBSIW.txt`, `atmdg.pdb`.
+
+### Show the IGMH iso-surface (Layers tab → "IGMH iso-surface")
+
+1. Choose the **surface quantity** (δg_inter = inter-fragment, default; δg_intra;
+   or δg) — this picks which δg cube is used as the surface.
+2. Set the **δg iso-value**, colour scale, opacity and resolution.
+3. Press **Build / update IGMH iso-surface**. The surface is coloured by
+   sign(λ₂)ρ (`sl2r.cub`), blue → green → red, like the NCI surface.
+
+> NCI and IGMH share one surface slot, so building one replaces the other on
+> screen. The clip-to-spheres region (NCI section) applies to both.
+
+---
+
+## 19. Non-covalent contribution (Layers tab)
+
+After an IGMH run (or after dropping `atmdg.txt` / `IBSIW.txt`), two panels in
+the **Layers** tab quantify the interaction.
+
+### Contribution tables
+
+- Under **"IGMH non-covalent contribution"**, pick the **index** (δg from
+  `atmdg.txt`, the default, or IBSIW from `IBSIW.txt`) and how many **top** rows
+  to show.
+- You get ranked **per-atom** contributions for each fragment and the top
+  **atomic pairs**, each with its percentage. **Save full data as CSV** exports
+  every row (not just the top ones).
+
+### Contribution by interaction type (π–π, CH–π, …)
+
+This breaks the fragment–fragment interaction into chemically meaningful types,
+by re-summing Multiwfn's pair δg values (no extra approximation):
+
+1. **Define atom sites.** Enter a **site name** and its **atom indices**
+   (e.g. `RingA = 42-60`, `RingB = 80-100`, `CH-donor = 14,15`), then **Add site**.
+   Use the atom-number overlay (next section) and the per-atom tables to decide
+   which atoms belong where.
+2. **Register interaction types.** Give a **type name** (e.g. `π–π`), choose
+   **Site A** and **Site B**, then **Add interaction type**. Example:
+   `π–π = RingA × RingB`, `CH–π = CH-donor × RingB`.
+3. The results table shows each type's **Σδg** and its **share (%)** of the total
+   inter-fragment interaction, plus the number of atomic pairs it covers.
+   **Save type contributions as CSV** to export.
+
+> The share is computed against Multiwfn's reported "Sum of all atomic pair δg"
+> when available. A type where A and B overlap counts each qualifying pair once.
+
+---
+
+## 20. Colour atoms by δg, and show atom numbers
+
+- **Layers → "Colour atoms by δg contribution"**: tick it to colour the molecule
+  by each atom's δg contribution, read from `atmdg.pdb` (or `atmdg.txt` if no
+  PDB). Pale grey → orange → red. Use **Auto** or type a colour-scale **max**.
+- **Layers → "Overlay atom numbers"**: draws each atom's index (the Multiwfn
+  atom number = `mol.pdb` / `atmdg.pdb` serial) on the structure — handy when
+  defining interaction-type sites above.
+- **CP groups panel → "Show grouped CPs"**: a single checkbox to hide or show all
+  grouped CPs at once, independent of the per-kind Layers toggles.
+
+---
+
+## 21. Troubleshooting
 
 - **Black screen** — no files loaded yet; load data or the sample.
 - **`npm` not working (Windows)** — see the execution-policy note in 1-2.

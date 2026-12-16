@@ -37,3 +37,27 @@ export function nciColorSigned(
   const u = min < 0 ? Math.min(1, value / min) : 0; // 0 -> green, min -> blue
   return nciColor01(0.5 - 0.5 * u);
 }
+
+/**
+ * Sequential colour map for a non-negative magnitude (e.g. a per-atom IGMH δg
+ * contribution): low = pale grey, mid = orange, high = red. Returns a hex
+ * string. `t` is normalised to [0,1].
+ */
+export function sequentialHot(t: number): string {
+  const c = Math.max(0, Math.min(1, t));
+  // pale grey (220,220,220) -> orange (255,150,0) -> red (200,0,0)
+  let r: number, g: number, b: number;
+  if (c < 0.5) {
+    const u = c / 0.5;
+    r = Math.round(220 + (255 - 220) * u);
+    g = Math.round(220 + (150 - 220) * u);
+    b = Math.round(220 + (0 - 220) * u);
+  } else {
+    const u = (c - 0.5) / 0.5;
+    r = Math.round(255 + (200 - 255) * u);
+    g = Math.round(150 + (0 - 150) * u);
+    b = 0;
+  }
+  const hex = (n: number) => n.toString(16).padStart(2, "0");
+  return `#${hex(r)}${hex(g)}${hex(b)}`;
+}

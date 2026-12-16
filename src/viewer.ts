@@ -70,6 +70,10 @@ export class Viewer {
   // Persistent (always-on) labels.
   private labelGroup = new THREE.Group();
 
+  // Always-on atom-number labels (overlaid on the molecule).
+  private atomLabelGroup = new THREE.Group();
+  private atomNumbersOn = false;
+
   // NCI iso-surface (from cube files).
   private nciGroup = new THREE.Group();
   private nciMesh: THREE.Mesh | null = null;
@@ -119,8 +123,8 @@ export class Viewer {
     this.camera = this.perspCamera;
 
     this.scene.add(
-      this.molGroup, this.pathGroup, this.labelGroup, this.measureGroup,
-      this.nciGroup, this.groupedCPGroup, this.clipSphereGroup,
+      this.molGroup, this.pathGroup, this.labelGroup, this.atomLabelGroup,
+      this.measureGroup, this.nciGroup, this.groupedCPGroup, this.clipSphereGroup,
     );
     for (const g of Object.values(this.cpGroups)) this.scene.add(g);
 
@@ -168,6 +172,29 @@ export class Viewer {
 
   private currentMol?: PdbModel;
 
+  /**
+   * Optional per-atom colour override keyed by atom serial (hex string).
+   * When set, these colours replace the element-based colours for both atom
+   * spheres and bond half-cylinders. Used to colour atoms by their IGMH δg
+   * contribution (from atmdg.pdb / atmdg.txt).
+   */
+  private atomColorBySerial: Map<number, string> | null = null;
+
+  /** Colour for an atom: per-atom override if present, else element colour. */
+  private atomColor(atom: PdbModel["atoms"][number]): string {
+    const ov = this.atomColorBySerial?.get(atom.serial);
+    return ov ?? this.prefs.atomColors[atom.element] ?? elementColor(atom.element);
+  }
+
+  /**
+   * Set (or clear with null) a per-atom colour override and re-render the
+   * molecule so the colours take effect.
+   */
+  setAtomColors(map: Map<number, string> | null): void {
+    this.atomColorBySerial = map;
+    if (this.currentMol) this.setMolecule(this.currentMol);
+  }
+
   setMolecule(model: PdbModel): void {
     this.currentMol = model;
     this.clearGroup(this.molGroup);
@@ -193,7 +220,7 @@ export class Viewer {
     if (atomRadiusFactor > 0) {
       model.atoms.forEach((atom, idx) => {
         if (!visible(atom.element)) return;
-        const color = this.prefs.atomColors[atom.element] ?? elementColor(atom.element);
+        const color = this.atomColor(atom);
         const mesh = new THREE.Mesh(sphereGeo, this.material(color, molStyle));
         const perElement = this.prefs.atomElementScale[atom.element] ?? 1;
         const r = elementRadius(atom.element) * this.prefs.atomScale * perElement * atomRadiusFactor;
@@ -223,8 +250,8 @@ export class Viewer {
           this.molGroup.add(new THREE.Line(geo, wireMat));
         } else {
           // Two half-cylinders, each coloured by its own atom (split-bond colouring).
-          const colA = this.prefs.atomColors[a.element] ?? elementColor(a.element);
-          const colB = this.prefs.atomColors[b.element] ?? elementColor(b.element);
+          const colA = this.atomColor(a);
+          const colB = this.atomColor(b);
           const mid = pa.clone().add(pb).multiplyScalar(0.5);
           this.molGroup.add(this.makeCylinder(pa, mid, bondRadius, new THREE.Color(colA).getHex(), molStyle));
           this.molGroup.add(this.makeCylinder(mid, pb, bondRadius, new THREE.Color(colB).getHex(), molStyle));
@@ -233,6 +260,7 @@ export class Viewer {
     }
 
     this.frameToContent(model.atoms.map((a) => new THREE.Vector3(a.x, a.y, a.z)));
+    this.rebuildAtomNumbers();
   }
 
   /** User-added bonds (serial pairs), drawn in addition to auto/CONECT bonds. */
@@ -404,10 +432,48 @@ export class Viewer {
     this.rebuildPersistentLabels();
   }
 
-  /** Whether a CP is currently visible (grouped CPs are always on). */
+  /** Show or hide ALL grouped (user-group) CPs at once. */
+  setGroupedCPVisible(visible: boolean): void {
+    this.groupedCPGroup.visible = visible;
+    this.rebuildPersistentLabels();
+  }
+
+  /** Whether a CP is currently visible (grouped CPs follow their own toggle). */
   private isCPVisible(o: CPObject): boolean {
     if (o.grouped) return this.groupedCPGroup.visible;
     return this.cpGroups[o.kind].visible;
+  }
+
+  // ------------------------------------------------- atom-number labels
+
+  /**
+   * Overlay the atom index (== PDB serial) on every atom of the current
+   * molecule. Pass false to hide. Rebuilt automatically when the molecule
+   * changes (see setMolecule).
+   */
+  setAtomNumbers(on: boolean): void {
+    this.atomNumbersOn = on;
+    this.rebuildAtomNumbers();
+  }
+
+  private rebuildAtomNumbers(): void {
+    this.clearGroup(this.atomLabelGroup);
+    if (!this.atomNumbersOn || this.molAtoms.length === 0) return;
+    const dp = this.prefs.drawParams;
+    const draw = this.prefs.drawStyle;
+    const atomRadiusFactor =
+      draw === "vdw" ? dp.vdwScale : draw === "ball-stick" ? dp.ballAtomScale : 0.0;
+    for (const atom of this.molAtoms) {
+      if (this.prefs.atomElementVisible[atom.element] === false) continue;
+      const perElement = this.prefs.atomElementScale[atom.element] ?? 1;
+      const r = Math.max(
+        0.25,
+        elementRadius(atom.element) * this.prefs.atomScale * perElement * Math.max(atomRadiusFactor, 0.3),
+      );
+      const label = this.makeLabelSprite(`${atom.serial}`, "#ffffff", Math.max(0.5, r * 1.6));
+      label.position.set(atom.x, atom.y, atom.z).add(new THREE.Vector3(r * 1.2, r * 1.2, 0));
+      this.atomLabelGroup.add(label);
+    }
   }
 
   // ---------------------------------------------------------------- selection

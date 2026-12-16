@@ -24,7 +24,20 @@ import { defaultCPStyles, CP_COLORS } from "./cpTypes";
 import { GroupStore } from "./groups";
 import { ScatterPlot, DEFAULT_SCATTER, type ScatterConfig } from "./scatter";
 import { parseCube, type CubeGrid } from "./parseCube";
-import { nciColor01 } from "./nciColorMap";
+import {
+  parseAtmdg,
+  parseIbsiw,
+  type AtmdgData,
+  type IbsiwData,
+} from "./parseIgmhContrib";
+import {
+  parseAtomSpec,
+  formatAtomSpec,
+  computeTypeContributions,
+  type AtomSite,
+  type InteractionType,
+} from "./igmhSites";
+import { nciColor01, sequentialHot } from "./nciColorMap";
 import { initLang, setLang, getLang, applyStaticTranslations, t } from "./i18n";
 import type {
   CPKind,
@@ -49,6 +62,12 @@ let selectMode = false;
 const selected = new Map<number, CPProperties>();
 const groups = new GroupStore();
 let rdgLoadedPoints = 0; // >0 once an output.txt has been parsed for the scatter
+// IGMH contribution outputs present on disk / loaded (for status + re-save).
+const igmhContribLoaded: { "atmdg.txt": boolean; "IBSIW.txt": boolean; "atmdg.pdb": boolean } = {
+  "atmdg.txt": false,
+  "IBSIW.txt": false,
+  "atmdg.pdb": false,
+};
 
 /** Push current group styling into the viewer (re-colors/reshapes members). */
 function applyGroupStyles(): void {
@@ -161,9 +180,35 @@ async function handleFiles(files: FileList | null): Promise<void> {
       void loadRDG(file);
       continue;
     }
-    // cube files for NCI iso-surface (func1 = sign(λ2)ρ, func2 = RDG)
+    // cube files. Route IGMH cubes (dg*/sl2r) to the IGMH store; everything
+    // else is an NCI cube (func1 = sign(λ2)ρ, func2 = RDG).
     if (name.endsWith(".cub") || name.endsWith(".cube")) {
-      void loadCube(file, name.includes("func2") || name.includes("rdg") ? "func2" : "func1");
+      const igmhKey = igmhCubeKeyFromName(name);
+      if (igmhKey) void loadIgmhCube(file, igmhKey);
+      else void loadCube(file, name.includes("func2") || name.includes("rdg") ? "func2" : "func1");
+      continue;
+    }
+    // IGMH contribution outputs: parse the δg / IBSIW tables (don't misroute
+    // them as molecule/CPprop). atmdg.pdb carries per-atom δg in Occupancy.
+    if (name === "atmdg.txt") {
+      igmhContrib.atmdg = parseAtmdg(await file.text());
+      igmhContribLoaded["atmdg.txt"] = true;
+      renderContribTables();
+      renderTypeResults();
+      applyAtomColoring();
+      continue;
+    }
+    if (name === "ibsiw.txt") {
+      igmhContrib.ibsiw = parseIbsiw(await file.text());
+      igmhContribLoaded["IBSIW.txt"] = true;
+      renderContribTables();
+      renderTypeResults();
+      continue;
+    }
+    if (name === "atmdg.pdb") {
+      igmhContribLoaded["atmdg.pdb"] = true;
+      loadAtmdgPdb(await file.text());
+      applyAtomColoring();
       continue;
     }
     const text = await file.text();
@@ -185,18 +230,56 @@ async function handleFiles(files: FileList | null): Promise<void> {
 }
 
 function updateFileStatus(): void {
-  const ul = document.getElementById("file-status")!;
+  const root = document.getElementById("file-status")!;
   const entry = (label: string, ok: boolean, detail = "") =>
     `<li class="${ok ? "ok" : "missing"}">${label}${ok && detail ? ` (${detail})` : ""}</li>`;
-  ul.innerHTML = [
-    entry("mol.pdb", !!data.mol, data.mol ? `${data.mol.atoms.length} atoms` : ""),
-    entry("CPs.pdb", !!data.cps, data.cps ? `${data.cps.atoms.length} CPs` : ""),
-    entry("paths.pdb", !!data.paths, data.paths ? `${data.paths.atoms.length} pts / ${data.paths.polylines?.length ?? 0} paths` : ""),
-    entry("CPprop.txt", !!data.cpProps, data.cpProps ? `${data.cpProps.length} CPs` : ""),
-    entry("output.txt", rdgLoadedPoints > 0, rdgLoadedPoints > 0 ? `${rdgLoadedPoints.toLocaleString()} pts` : ""),
-    entry("func1.cub", !!cubeFunc1, cubeFunc1 ? `${cubeFunc1.nx}×${cubeFunc1.ny}×${cubeFunc1.nz}` : ""),
-    entry("func2.cub", !!cubeFunc2, cubeFunc2 ? `${cubeFunc2.nx}×${cubeFunc2.ny}×${cubeFunc2.nz}` : ""),
-  ].join("");
+  const dim = (g: CubeGrid | null) => (g ? `${g.nx}×${g.ny}×${g.nz}` : "");
+
+  // One group = a heading + a <ul> of entries, tagged loaded/partial/empty so
+  // the user can see at a glance which analyses have data loaded.
+  const group = (titleKey: string, entries: string, anyOk: boolean, allOk: boolean) => {
+    const state = allOk ? "loaded" : anyOk ? "partial" : "empty";
+    return (
+      `<div class="fs-group ${state}">` +
+      `<div class="fs-head">${t(titleKey)}</div>` +
+      `<ul>${entries}</ul>` +
+      `</div>`
+    );
+  };
+
+  // AIM (QTAIM) files.
+  const aim = [
+    { ok: !!data.mol, html: entry("mol.pdb", !!data.mol, data.mol ? `${data.mol.atoms.length} atoms` : "") },
+    { ok: !!data.cps, html: entry("CPs.pdb", !!data.cps, data.cps ? `${data.cps.atoms.length} CPs` : "") },
+    { ok: !!data.paths, html: entry("paths.pdb", !!data.paths, data.paths ? `${data.paths.atoms.length} pts / ${data.paths.polylines?.length ?? 0} paths` : "") },
+    { ok: !!data.cpProps, html: entry("CPprop.txt", !!data.cpProps, data.cpProps ? `${data.cpProps.length} CPs` : "") },
+  ];
+  // NCI files.
+  const nci = [
+    { ok: rdgLoadedPoints > 0, html: entry("output.txt", rdgLoadedPoints > 0, rdgLoadedPoints > 0 ? `${rdgLoadedPoints.toLocaleString()} pts` : "") },
+    { ok: !!cubeFunc1, html: entry("func1.cub", !!cubeFunc1, dim(cubeFunc1)) },
+    { ok: !!cubeFunc2, html: entry("func2.cub", !!cubeFunc2, dim(cubeFunc2)) },
+  ];
+  // IGMH files (δg cubes + colour + contribution outputs).
+  const igmh = [
+    { ok: !!igmhCubes.dg_inter, html: entry("dg_inter.cub", !!igmhCubes.dg_inter, dim(igmhCubes.dg_inter)) },
+    { ok: !!igmhCubes.dg_intra, html: entry("dg_intra.cub", !!igmhCubes.dg_intra, dim(igmhCubes.dg_intra)) },
+    { ok: !!igmhCubes.dg, html: entry("dg.cub", !!igmhCubes.dg, dim(igmhCubes.dg)) },
+    { ok: !!igmhCubes.sl2r, html: entry("sl2r.cub", !!igmhCubes.sl2r, dim(igmhCubes.sl2r)) },
+    { ok: igmhContribLoaded["atmdg.txt"], html: entry("atmdg.txt", igmhContribLoaded["atmdg.txt"]) },
+    { ok: igmhContribLoaded["IBSIW.txt"], html: entry("IBSIW.txt", igmhContribLoaded["IBSIW.txt"]) },
+    { ok: igmhContribLoaded["atmdg.pdb"], html: entry("atmdg.pdb", igmhContribLoaded["atmdg.pdb"]) },
+  ];
+  const sum = (arr: { ok: boolean; html: string }[]) => ({
+    any: arr.some((e) => e.ok),
+    all: arr.every((e) => e.ok),
+    html: arr.map((e) => e.html).join(""),
+  });
+  const a = sum(aim), n = sum(nci), i = sum(igmh);
+  root.innerHTML =
+    group("file.statusAim", a.html, a.any, a.all) +
+    group("file.statusNci", n.html, n.any, n.all) +
+    group("file.statusIgmh", i.html, i.any, i.all);
 }
 
 function rebuildScene(): void {
@@ -230,6 +313,12 @@ for (const [id, fn] of layerToggles) {
 function checkbox(id: string): boolean {
   return (document.getElementById(id) as HTMLInputElement).checked;
 }
+
+// Overlay atom numbers (mol.pdb / atmdg.pdb serials) on the molecule.
+document.getElementById("toggle-atomnum")!.addEventListener("change", () => {
+  viewer.setAtomNumbers(checkbox("toggle-atomnum"));
+  recordHistory();
+});
 
 // ----------------------------------------------------------------- preferences
 function wirePref(id: string, apply: (v: string) => void): void {
@@ -307,8 +396,8 @@ let restoringHistory = false;
 let historyTimer: number | undefined;
 
 const LAYER_CHECKBOX_IDS = [
-  "toggle-mol", "toggle-paths", "toggle-ncp", "toggle-bcp", "toggle-rcp", "toggle-ccp",
-  "nci-visible",
+  "toggle-mol", "toggle-paths", "toggle-atomnum", "toggle-ncp", "toggle-bcp", "toggle-rcp", "toggle-ccp",
+  "nci-visible", "grouped-cp-visible",
 ];
 
 function captureSnapshot(): SettingsSnapshot {
@@ -353,6 +442,8 @@ function applySnapshot(s: SettingsSnapshot): void {
   viewer.setCPKindVisible("RCP", s.layers["toggle-rcp"] ?? true);
   viewer.setCPKindVisible("CCP", s.layers["toggle-ccp"] ?? true);
   viewer.setNCIVisible(s.layers["nci-visible"] ?? true);
+  viewer.setGroupedCPVisible(s.layers["grouped-cp-visible"] ?? true);
+  viewer.setAtomNumbers(s.layers["toggle-atomnum"] ?? false);
   // Restore label kinds
   Object.assign(labelKinds, s.labelKinds);
   for (const [id, kind] of LABEL_IDS) {
@@ -741,6 +832,11 @@ document.getElementById("group-add")!.addEventListener("click", () => {
 document.getElementById("active-group")!.addEventListener("change", (e) => {
   const v = (e.target as HTMLSelectElement).value;
   groups.setActive(v || null);
+});
+// Show/hide ALL grouped CPs at once (independent of per-kind layer toggles).
+document.getElementById("grouped-cp-visible")!.addEventListener("change", (e) => {
+  viewer.setGroupedCPVisible((e.target as HTMLInputElement).checked);
+  recordHistory();
 });
 
 function escapeHtml(s: string): string {
@@ -1252,22 +1348,41 @@ async function loadCube(file: File, which: "func1" | "func2"): Promise<void> {
   if (f) void loadCube(f, "func2");
 });
 
-function buildNCI(): void {
-  if (!cubeFunc1 || !cubeFunc2) {
+/**
+ * Generic iso-surface builder shared by NCI and IGMH.
+ *
+ * @param surfaceCube  grid whose iso-value defines the surface geometry
+ *                     (NCI: RDG / func2; IGMH: the chosen δg cube).
+ * @param colorCube    grid used to colour the surface
+ *                     (NCI: sign(λ2)ρ / func1; IGMH: sl2r.cub).
+ * The worker protocol names these `rdg` (surface) and `sign` (colour) for
+ * historical reasons; both NCI and IGMH map onto the same two slots.
+ */
+function buildSurfaceFromCubes(opts: {
+  surfaceCube: CubeGrid | null;
+  colorCube: CubeGrid | null;
+  iso: number;
+  cmin: number;
+  cmax: number;
+  opacity: number;
+  step: number;
+  statusEl: HTMLElement;
+}): void {
+  const { surfaceCube, colorCube, iso, cmin, cmax, opacity, step, statusEl } = opts;
+  if (!surfaceCube || !colorCube) {
     alert(t("nci.needBoth"));
     return;
   }
-  if (cubeFunc1.nx !== cubeFunc2.nx || cubeFunc1.ny !== cubeFunc2.ny || cubeFunc1.nz !== cubeFunc2.nz) {
+  if (
+    surfaceCube.nx !== colorCube.nx ||
+    surfaceCube.ny !== colorCube.ny ||
+    surfaceCube.nz !== colorCube.nz
+  ) {
     alert(t("nci.sizeMismatch"));
     return;
   }
-  const iso = parseFloat((document.getElementById("nci-iso") as HTMLInputElement).value) || 0.5;
-  const cmin = parseFloat((document.getElementById("nci-cmin") as HTMLInputElement).value);
-  const cmax = parseFloat((document.getElementById("nci-cmax") as HTMLInputElement).value);
-  const opacity = parseFloat((document.getElementById("nci-opacity") as HTMLInputElement).value);
-  const step = parseInt((document.getElementById("nci-step") as HTMLSelectElement).value, 10);
 
-  nciStatus.textContent = t("nci.building");
+  statusEl.textContent = t("nci.building");
   const worker = new Worker(new URL("./cubeWorker.ts", import.meta.url), { type: "module" });
   worker.onmessage = (ev: MessageEvent) => {
     const d = ev.data;
@@ -1276,19 +1391,430 @@ function buildNCI(): void {
       const visible = (document.getElementById("nci-visible") as HTMLInputElement).checked;
       viewer.setNCIVisible(visible);
       updateNCIColorbar(cmin, cmax, visible);
-      nciStatus.textContent = `${t("nci.built")}（${d.triangles.toLocaleString()} ${t("nci.triangles")}）`;
+      statusEl.textContent = `${t("nci.built")}（${d.triangles.toLocaleString()} ${t("nci.triangles")}）`;
       worker.terminate();
     }
   };
   worker.onerror = () => {
-    nciStatus.textContent = t("nci.buildFailed");
+    statusEl.textContent = t("nci.buildFailed");
     worker.terminate();
   };
   // Transfer copies of the typed arrays (keep originals for re-builds).
-  const rdg = cubeMsg(cubeFunc2);
-  const sign = cubeMsg(cubeFunc1);
+  const rdg = cubeMsg(surfaceCube);
+  const sign = cubeMsg(colorCube);
   worker.postMessage({ rdg, sign, iso, colorMin: cmin, colorMax: cmax, step, clip: clipSpheres() });
 }
+
+function buildNCI(): void {
+  const iso = parseFloat((document.getElementById("nci-iso") as HTMLInputElement).value) || 0.5;
+  const cmin = parseFloat((document.getElementById("nci-cmin") as HTMLInputElement).value);
+  const cmax = parseFloat((document.getElementById("nci-cmax") as HTMLInputElement).value);
+  const opacity = parseFloat((document.getElementById("nci-opacity") as HTMLInputElement).value);
+  const step = parseInt((document.getElementById("nci-step") as HTMLSelectElement).value, 10);
+  buildSurfaceFromCubes({
+    surfaceCube: cubeFunc2, // RDG
+    colorCube: cubeFunc1, // sign(λ2)ρ
+    iso,
+    cmin,
+    cmax,
+    opacity,
+    step,
+    statusEl: nciStatus,
+  });
+}
+
+// --- IGMH iso-surface (Layers tab) -------------------------------------------
+// All four IGMH cubes are cached here so the "面に使う量" switch rebuilds the
+// surface without re-reading files. sl2r.cub is always the colour field.
+const igmhCubes: {
+  dg_inter: CubeGrid | null;
+  dg_intra: CubeGrid | null;
+  dg: CubeGrid | null;
+  sl2r: CubeGrid | null;
+} = { dg_inter: null, dg_intra: null, dg: null, sl2r: null };
+const igmhStatus = document.getElementById("igmh-status")!;
+
+/** Map a dropped cube's filename to an IGMH slot, or null if it is not one. */
+function igmhCubeKeyFromName(lower: string): keyof typeof igmhCubes | null {
+  if (lower.includes("dg_inter")) return "dg_inter";
+  if (lower.includes("dg_intra")) return "dg_intra";
+  if (lower.includes("sl2r")) return "sl2r";
+  // Plain "dg.cub" (but not dg_inter/dg_intra, already handled above).
+  if (/(^|[^a-z])dg\.cub/.test(lower) || lower === "dg.cube") return "dg";
+  return null;
+}
+
+/** Parse a dropped IGMH cube into the igmhCubes store and refresh status. */
+async function loadIgmhCube(file: File, key: keyof typeof igmhCubes): Promise<void> {
+  igmhStatus.textContent = `${file.name}${t("nci.loadingFile")}`;
+  try {
+    igmhCubes[key] = parseCube(await file.text());
+    updateFileStatus();
+    const ready = !!(igmhCubes.dg_inter && igmhCubes.sl2r);
+    igmhStatus.textContent = ready ? t("layers.igmhReady") : "";
+  } catch (err) {
+    igmhStatus.textContent = t("nci.parseFailed") + (err as Error).message;
+  }
+}
+
+// --- IGMH non-covalent contribution (atmdg.txt / IBSIW.txt) ------------------
+const igmhContrib: { atmdg: AtmdgData | null; ibsiw: IbsiwData | null } = {
+  atmdg: null,
+  ibsiw: null,
+};
+
+/** Render the contribution tables for the currently selected source/top-N. */
+function renderContribTables(): void {
+  const host = document.getElementById("contrib-tables");
+  const statusEl = document.getElementById("contrib-status");
+  if (!host || !statusEl) return;
+  const source = (document.getElementById("contrib-source") as HTMLSelectElement).value as
+    | "atmdg"
+    | "ibsiw";
+  const data = source === "atmdg" ? igmhContrib.atmdg : igmhContrib.ibsiw;
+  if (!data) {
+    host.innerHTML = "";
+    statusEl.textContent = t("layers.contribNeed");
+    return;
+  }
+  const nRaw = parseInt((document.getElementById("contrib-topn") as HTMLInputElement).value, 10);
+  const topN = Number.isNaN(nRaw) || nRaw < 1 ? 15 : nRaw;
+
+  const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!));
+  const pct = (p?: number) => (p === undefined ? "" : ` <span class="contrib-pct">(${p.toFixed(2)}%)</span>`);
+
+  const atomTable = (title: string, rows: { atom: number; value: number; percent?: number }[]) => {
+    const body = rows
+      .slice(0, topN)
+      .map(
+        (r) =>
+          `<tr><td>${t("layers.contribAtom")} ${r.atom}</td><td class="num">${r.value.toFixed(6)}${pct(r.percent)}</td></tr>`,
+      )
+      .join("");
+    return (
+      `<div class="contrib-block"><div class="contrib-title">${esc(title)} ` +
+      `<span class="hint">(${rows.length})</span></div>` +
+      `<table class="contrib-table"><tbody>${body}</tbody></table></div>`
+    );
+  };
+
+  const pairTable = (rows: { a: number; b: number; value: number; percent?: number }[]) => {
+    const body = rows
+      .slice(0, topN)
+      .map(
+        (r) =>
+          `<tr><td>${r.a}–${r.b}</td><td class="num">${r.value.toFixed(6)}${pct(r.percent)}</td></tr>`,
+      )
+      .join("");
+    return (
+      `<div class="contrib-block"><div class="contrib-title">${esc(t("layers.contribPairs"))} ` +
+      `<span class="hint">(${rows.length})</span></div>` +
+      `<table class="contrib-table"><tbody>${body}</tbody></table></div>`
+    );
+  };
+
+  host.innerHTML =
+    atomTable(t("layers.contribFrag1"), data.fragment1) +
+    atomTable(t("layers.contribFrag2"), data.fragment2) +
+    pairTable(data.pairs);
+
+  const extra =
+    source === "atmdg" && igmhContrib.atmdg?.pairSum !== undefined
+      ? ` — ${t("layers.contribPairSum")} ${igmhContrib.atmdg.pairSum.toFixed(6)}`
+      : "";
+  statusEl.textContent = `${t("layers.contribShownTop")} ${topN}${extra}`;
+}
+
+/** Build a full CSV of the currently selected contribution source. */
+function contribCsv(): string {
+  const source = (document.getElementById("contrib-source") as HTMLSelectElement).value as
+    | "atmdg"
+    | "ibsiw";
+  const data = source === "atmdg" ? igmhContrib.atmdg : igmhContrib.ibsiw;
+  if (!data) return "";
+  const lines: string[] = ["section,a,b,value,percent"];
+  for (const r of data.fragment1) lines.push(`fragment1,${r.atom},,${r.value},${r.percent ?? ""}`);
+  for (const r of data.fragment2) lines.push(`fragment2,${r.atom},,${r.value},${r.percent ?? ""}`);
+  for (const r of data.pairs) lines.push(`pair,${r.a},${r.b},${r.value},${r.percent ?? ""}`);
+  return lines.join("\n");
+}
+
+(document.getElementById("contrib-source") as HTMLSelectElement | null)?.addEventListener(
+  "change",
+  () => {
+    renderContribTables();
+    renderTypeResults();
+  },
+);
+(document.getElementById("contrib-topn") as HTMLInputElement | null)?.addEventListener(
+  "input",
+  renderContribTables,
+);
+(document.getElementById("contrib-csv") as HTMLButtonElement | null)?.addEventListener(
+  "click",
+  () => {
+    const csv = contribCsv();
+    if (!csv) return;
+    const source = (document.getElementById("contrib-source") as HTMLSelectElement).value;
+    downloadFile(source === "atmdg" ? "atmdg_contributions.csv" : "ibsiw_contributions.csv", csv, "text/csv");
+  },
+);
+
+// --- Colour atoms by per-atom δg contribution (atmdg.pdb / atmdg.txt) --------
+// Keyed by atom index (== mol.pdb serial). Source priority: atmdg.pdb
+// Occupancy (δg percentage), else atmdg.txt per-atom percent/value.
+let atmdgPdbPercent: Map<number, number> | null = null; // from atmdg.pdb occupancy
+
+/** Extract the per-atom δg percentage (Occupancy column) from atmdg.pdb text. */
+function loadAtmdgPdb(text: string): void {
+  const model = parsePdb(text);
+  const m = new Map<number, number>();
+  for (const a of model.atoms) {
+    if (a.occupancy !== undefined) m.set(a.serial, a.occupancy);
+  }
+  atmdgPdbPercent = m.size > 0 ? m : null;
+}
+
+/** Build the atom→value map used for colouring, or null if no data. */
+function atomContribValues(): Map<number, number> | null {
+  if (atmdgPdbPercent && atmdgPdbPercent.size > 0) return atmdgPdbPercent;
+  // Fall back to atmdg.txt: use percent if present, else raw value.
+  const a = igmhContrib.atmdg;
+  if (!a) return null;
+  const m = new Map<number, number>();
+  for (const r of [...a.fragment1, ...a.fragment2]) {
+    m.set(r.atom, r.percent ?? r.value);
+  }
+  return m.size > 0 ? m : null;
+}
+
+function applyAtomColoring(): void {
+  const on = (document.getElementById("atomcolor-on") as HTMLInputElement).checked;
+  const statusEl = document.getElementById("atomcolor-status")!;
+  const bar = document.getElementById("atomcolor-bar")!;
+  if (!on) {
+    viewer.setAtomColors(null);
+    bar.hidden = true;
+    statusEl.textContent = "";
+    return;
+  }
+  const values = atomContribValues();
+  if (!values) {
+    viewer.setAtomColors(null);
+    bar.hidden = true;
+    statusEl.textContent = t("layers.atomColorNeed");
+    return;
+  }
+  let max = parseFloat((document.getElementById("atomcolor-max") as HTMLInputElement).value);
+  if (Number.isNaN(max) || max <= 0) {
+    max = Math.max(...values.values());
+  }
+  const colors = new Map<number, string>();
+  for (const [atom, v] of values) {
+    colors.set(atom, sequentialHot(max > 0 ? v / max : 0));
+  }
+  viewer.setAtomColors(colors);
+  // Colour bar: pale grey (0) → red (max).
+  bar.hidden = false;
+  bar.innerHTML =
+    `<div style="height:12px;border-radius:3px;background:linear-gradient(to right,${sequentialHot(0)},${sequentialHot(0.5)},${sequentialHot(1)})"></div>` +
+    `<div class="hint" style="display:flex;justify-content:space-between"><span>0</span><span>${max.toFixed(3)}</span></div>`;
+  const unit = atmdgPdbPercent ? "%" : igmhContrib.atmdg?.fragment1[0]?.percent !== undefined ? "%" : "δg";
+  statusEl.textContent = `${t("layers.atomColorApplied")} (${values.size} ${t("layers.atomColorAtoms")}, max=${max.toFixed(3)} ${unit})`;
+}
+
+document.getElementById("atomcolor-on")!.addEventListener("change", applyAtomColoring);
+document.getElementById("atomcolor-max")!.addEventListener("input", applyAtomColoring);
+document.getElementById("atomcolor-auto")!.addEventListener("click", () => {
+  (document.getElementById("atomcolor-max") as HTMLInputElement).value = "";
+  applyAtomColoring();
+});
+
+// --- Interaction-type (site × site) δg contribution breakdown ----------------
+const sites: AtomSite[] = [];
+const types: InteractionType[] = [];
+let lastTypeResults: ReturnType<typeof computeTypeContributions> = [];
+
+function newId(prefix: string): string {
+  return `${prefix}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+}
+
+function renderSiteList(): void {
+  const host = document.getElementById("site-list");
+  if (!host) return;
+  if (sites.length === 0) {
+    host.innerHTML = `<p class="hint">${t("layers.siteNone")}</p>`;
+  } else {
+    host.innerHTML = sites
+      .map(
+        (s) =>
+          `<div class="site-row" data-id="${s.id}"><span><b>${escapeHtml(s.name)}</b> ` +
+          `<span class="hint">${escapeHtml(formatAtomSpec(s.atoms))} (${s.atoms.length})</span></span>` +
+          `<button class="site-del" data-id="${s.id}" title="${t("f.delete")}">✕</button></div>`,
+      )
+      .join("");
+    host.querySelectorAll<HTMLButtonElement>(".site-del").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.id!;
+        const i = sites.findIndex((s) => s.id === id);
+        if (i >= 0) sites.splice(i, 1);
+        // Drop any interaction types that referenced the removed site.
+        for (let k = types.length - 1; k >= 0; k--) {
+          if (types[k].siteA === id || types[k].siteB === id) types.splice(k, 1);
+        }
+        renderSiteList();
+        renderTypeSiteSelectors();
+        renderTypeList();
+        renderTypeResults();
+      }),
+    );
+  }
+  renderTypeSiteSelectors();
+}
+
+function renderTypeSiteSelectors(): void {
+  const a = document.getElementById("type-site-a") as HTMLSelectElement | null;
+  const b = document.getElementById("type-site-b") as HTMLSelectElement | null;
+  if (!a || !b) return;
+  const opts = sites.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
+  const keepA = a.value, keepB = b.value;
+  a.innerHTML = opts;
+  b.innerHTML = opts;
+  if (sites.some((s) => s.id === keepA)) a.value = keepA;
+  if (sites.some((s) => s.id === keepB)) b.value = keepB;
+}
+
+function renderTypeList(): void {
+  const host = document.getElementById("type-list");
+  if (!host) return;
+  const nameOf = (id: string) => sites.find((s) => s.id === id)?.name ?? "?";
+  if (types.length === 0) {
+    host.innerHTML = `<p class="hint">${t("layers.typeNone")}</p>`;
+    return;
+  }
+  host.innerHTML = types
+    .map(
+      (ty) =>
+        `<div class="site-row" data-id="${ty.id}"><span><b>${escapeHtml(ty.name)}</b> ` +
+        `<span class="hint">${escapeHtml(nameOf(ty.siteA))} × ${escapeHtml(nameOf(ty.siteB))}</span></span>` +
+        `<button class="type-del" data-id="${ty.id}" title="${t("f.delete")}">✕</button></div>`,
+    )
+    .join("");
+  host.querySelectorAll<HTMLButtonElement>(".type-del").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const i = types.findIndex((ty) => ty.id === btn.dataset.id);
+      if (i >= 0) types.splice(i, 1);
+      renderTypeList();
+      renderTypeResults();
+    }),
+  );
+}
+
+function renderTypeResults(): void {
+  const host = document.getElementById("type-results");
+  const statusEl = document.getElementById("type-status");
+  if (!host || !statusEl) return;
+  const source = (document.getElementById("contrib-source") as HTMLSelectElement).value as
+    | "atmdg"
+    | "ibsiw";
+  const data = source === "atmdg" ? igmhContrib.atmdg : igmhContrib.ibsiw;
+  if (!data || types.length === 0) {
+    host.innerHTML = "";
+    lastTypeResults = [];
+    statusEl.textContent = data ? "" : t("layers.contribNeed");
+    return;
+  }
+  const grandTotal =
+    source === "atmdg" && igmhContrib.atmdg?.pairSum !== undefined
+      ? igmhContrib.atmdg.pairSum
+      : data.pairs.reduce((acc, p) => acc + p.value, 0);
+  lastTypeResults = computeTypeContributions(sites, types, data.pairs, grandTotal);
+  const rows = lastTypeResults
+    .map(
+      (r) =>
+        `<tr><td>${escapeHtml(r.name)} <span class="hint">(${escapeHtml(r.siteAName)}×${escapeHtml(r.siteBName)})</span></td>` +
+        `<td class="num">${r.value.toFixed(6)} <span class="contrib-pct">(${r.percent.toFixed(2)}%)</span></td>` +
+        `<td class="num hint">${r.count}</td></tr>`,
+    )
+    .join("");
+  host.innerHTML =
+    `<table class="contrib-table"><thead><tr><th style="text-align:left">${t("layers.typeColName")}</th>` +
+    `<th style="text-align:right">${t("layers.typeColValue")}</th>` +
+    `<th style="text-align:right">${t("layers.typeColPairs")}</th></tr></thead>` +
+    `<tbody>${rows}</tbody></table>`;
+  const sum = lastTypeResults.reduce((a, r) => a + r.percent, 0);
+  statusEl.textContent = `${t("layers.typeTotalPct")} ${sum.toFixed(2)}% / 100% — ${t("layers.typeGrand")} ${grandTotal.toFixed(6)}`;
+}
+
+document.getElementById("site-add")!.addEventListener("click", () => {
+  const nameEl = document.getElementById("site-name") as HTMLInputElement;
+  const atomsEl = document.getElementById("site-atoms") as HTMLInputElement;
+  const atoms = parseAtomSpec(atomsEl.value);
+  if (atoms.length === 0) {
+    document.getElementById("type-status")!.textContent = t("layers.siteBadAtoms");
+    return;
+  }
+  const name = nameEl.value.trim() || `${t("layers.siteDefault")} ${sites.length + 1}`;
+  sites.push({ id: newId("s"), name, atoms });
+  nameEl.value = "";
+  atomsEl.value = "";
+  renderSiteList();
+});
+
+document.getElementById("type-add")!.addEventListener("click", () => {
+  const nameEl = document.getElementById("type-name") as HTMLInputElement;
+  const a = (document.getElementById("type-site-a") as HTMLSelectElement).value;
+  const b = (document.getElementById("type-site-b") as HTMLSelectElement).value;
+  if (!a || !b) {
+    document.getElementById("type-status")!.textContent = t("layers.typeNeedSites");
+    return;
+  }
+  const name = nameEl.value.trim() || `${a === b ? "self" : "A×B"}`;
+  types.push({ id: newId("t"), name, siteA: a, siteB: b });
+  nameEl.value = "";
+  renderTypeList();
+  renderTypeResults();
+});
+
+document.getElementById("type-csv")!.addEventListener("click", () => {
+  if (lastTypeResults.length === 0) return;
+  const lines = ["type,siteA,siteB,value,percent,pairCount"];
+  for (const r of lastTypeResults) {
+    lines.push(`${r.name},${r.siteAName},${r.siteBName},${r.value},${r.percent},${r.count}`);
+  }
+  downloadFile("igmh_interaction_types.csv", lines.join("\n"), "text/csv");
+});
+
+// Initial empty render.
+renderSiteList();
+renderTypeList();
+
+function buildIGMH(): void {
+  const quantity = (document.getElementById("igmh-quantity") as HTMLSelectElement)
+    .value as "dg_inter" | "dg_intra" | "dg";
+  const surfaceCube = igmhCubes[quantity];
+  if (!surfaceCube || !igmhCubes.sl2r) {
+    igmhStatus.textContent = t("layers.igmhNeedFiles");
+    return;
+  }
+  const iso = parseFloat((document.getElementById("igmh-iso") as HTMLInputElement).value) || 0.3;
+  const cmin = parseFloat((document.getElementById("igmh-cmin") as HTMLInputElement).value);
+  const cmax = parseFloat((document.getElementById("igmh-cmax") as HTMLInputElement).value);
+  const opacity = parseFloat((document.getElementById("igmh-opacity") as HTMLInputElement).value);
+  const step = parseInt((document.getElementById("igmh-step") as HTMLSelectElement).value, 10);
+  buildSurfaceFromCubes({
+    surfaceCube,
+    colorCube: igmhCubes.sl2r,
+    iso,
+    cmin,
+    cmax,
+    opacity,
+    step,
+    statusEl: igmhStatus,
+  });
+}
+
+document.getElementById("igmh-build")!.addEventListener("click", buildIGMH);
 
 function cubeMsg(g: CubeGrid) {
   return {
@@ -1781,6 +2307,13 @@ interface MwApi {
   pickFchk?: () => Promise<string | null>;
   runAIM?: (o: { mwDir: string; fchkPath: string }) => Promise<MwResult>;
   runNCI?: (o: { mwDir: string; fchkPath: string; grid: number }) => Promise<MwResult>;
+  runIGMH?: (o: {
+    mwDir: string;
+    fchkPath: string;
+    grid: number;
+    contribGrid: number;
+    fragments: string[];
+  }) => Promise<MwResult>;
   readOutput?: (o: { mwDir: string; name: string }) => Promise<MwResult>;
   onMwLog?: (cb: (line: string) => void) => void;
   pickSaveDir?: () => Promise<string | null>;
@@ -1789,6 +2322,10 @@ interface MwApi {
 
 const AIM_FILES = ["CPprop.txt", "CPs.pdb", "mol.pdb", "paths.pdb"];
 const NCI_FILES = ["output.txt", "func1.cub", "func2.cub"];
+const IGMH_FILES = [
+  "output.txt", "dg_inter.cub", "dg_intra.cub", "dg.cub", "sl2r.cub",
+  "atmdg.txt", "IBSIW.txt", "atmdg.pdb",
+];
 const mw = (window as unknown as { supramolyze?: MwApi }).supramolyze;
 
 if (mw?.isElectron && mw.runAIM) {
@@ -1836,10 +2373,12 @@ if (mw?.isElectron && mw.runAIM) {
     await saveOutputsTo(lastOutputs);
   });
 
+  const btnIgmh = document.getElementById("mw-run-igmh") as HTMLButtonElement;
   function refreshMwButtons(): void {
     const ready = !!mwDir && !!fchkPath;
     btnAim.disabled = !ready;
     btnNci.disabled = !ready;
+    btnIgmh.disabled = !ready;
   }
   refreshMwButtons();
 
@@ -1870,8 +2409,6 @@ if (mw?.isElectron && mw.runAIM) {
   async function loadNciOutputs(): Promise<void> {
     const out = await mw!.readOutput!({ mwDir, name: "output.txt" });
     if (out.ok && out.text) {
-      // Parse the RDG scatter via the worker path by writing to a Blob/File-like
-      // flow; simplest is to reuse loadRDG with a synthetic File.
       const file = new File([out.text], "output.txt", { type: "text/plain" });
       void loadRDG(file);
     }
@@ -1881,6 +2418,49 @@ if (mw?.isElectron && mw.runAIM) {
     if (f2.ok && f2.text) cubeFunc2 = parseCube(f2.text);
     updateFileStatus();
     nciStatus.textContent = cubeFunc1 && cubeFunc2 ? t("nci.pressBuild") : "";
+  }
+
+  // IGMH: the scatter (output.txt) loads like NCI. The three δg cubes plus the
+  // sl2r colour cube are cached in `igmhCubes`; the surface is built from the
+  // Layers tab "IGMH iso-surface" section, where the user picks which δg to use.
+  async function loadIgmhOutputs(): Promise<void> {
+    const out = await mw!.readOutput!({ mwDir, name: "output.txt" });
+    if (out.ok && out.text) {
+      const file = new File([out.text], "output.txt", { type: "text/plain" });
+      void loadRDG(file);
+    }
+    const names: { key: keyof typeof igmhCubes; file: string }[] = [
+      { key: "dg_inter", file: "dg_inter.cub" },
+      { key: "dg_intra", file: "dg_intra.cub" },
+      { key: "dg", file: "dg.cub" },
+      { key: "sl2r", file: "sl2r.cub" },
+    ];
+    for (const { key, file } of names) {
+      const r = await mw!.readOutput!({ mwDir, name: file });
+      if (r.ok && r.text) igmhCubes[key] = parseCube(r.text);
+    }
+    // Contribution outputs (best-effort): parse the text files, flag presence.
+    const atmdg = await mw!.readOutput!({ mwDir, name: "atmdg.txt" });
+    if (atmdg.ok && atmdg.text) {
+      igmhContrib.atmdg = parseAtmdg(atmdg.text);
+      igmhContribLoaded["atmdg.txt"] = true;
+    }
+    const ibsiw = await mw!.readOutput!({ mwDir, name: "IBSIW.txt" });
+    if (ibsiw.ok && ibsiw.text) {
+      igmhContrib.ibsiw = parseIbsiw(ibsiw.text);
+      igmhContribLoaded["IBSIW.txt"] = true;
+    }
+    const pdb = await mw!.readOutput!({ mwDir, name: "atmdg.pdb" });
+    if (pdb.ok && pdb.text) {
+      igmhContribLoaded["atmdg.pdb"] = true;
+      loadAtmdgPdb(pdb.text);
+    }
+    renderContribTables();
+    renderTypeResults();
+    applyAtomColoring();
+    updateFileStatus();
+    const ready = !!(igmhCubes.dg_inter && igmhCubes.sl2r);
+    igmhStatus.textContent = ready ? t("layers.igmhReady") : "";
   }
 
   btnAim.addEventListener("click", async () => {
@@ -1905,6 +2485,28 @@ if (mw?.isElectron && mw.runAIM) {
       lastOutputs = NCI_FILES;
       await loadNciOutputs();
       if (autoSaveChk.checked && saveDir) await saveOutputsTo(NCI_FILES);
+    } else statusEl.textContent = t("mw.failed") + (r.error ?? `code ${r.code}`);
+    refreshMwButtons();
+  });
+
+  btnIgmh.addEventListener("click", async () => {
+    const f1 = (document.getElementById("mw-frag1") as HTMLInputElement).value.trim();
+    const f2 = (document.getElementById("mw-frag2") as HTMLInputElement).value.trim();
+    if (!mwDir || !fchkPath) { statusEl.textContent = t("mw.needDirFchk"); return; }
+    if (!f1 || !f2) { statusEl.textContent = t("mw.needFragments"); return; }
+    const grid = parseInt((document.getElementById("mw-igmh-grid") as HTMLSelectElement).value, 10);
+    const contribGrid = parseInt(
+      (document.getElementById("mw-igmh-contrib-grid") as HTMLSelectElement).value,
+      10,
+    );
+    statusEl.textContent = t("mw.running");
+    btnAim.disabled = true; btnNci.disabled = true; btnIgmh.disabled = true;
+    const r = await mw!.runIGMH!({ mwDir, fchkPath, grid, contribGrid, fragments: [f1, f2] });
+    if (r.ok) {
+      statusEl.textContent = t("mw.doneIgmh");
+      lastOutputs = IGMH_FILES;
+      await loadIgmhOutputs();
+      if (autoSaveChk.checked && saveDir) await saveOutputsTo(IGMH_FILES);
     } else statusEl.textContent = t("mw.failed") + (r.error ?? `code ${r.code}`);
     refreshMwButtons();
   });

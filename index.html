@@ -33,7 +33,8 @@
             <p class="hint">
               <span data-i18n="file.dndHint">フォルダを選択するか、ファイルをここにドラッグ＆ドロップしてください。</span><br />
               <span data-i18n="file.targets">対象:</span> <code>mol.pdb</code>, <code>CPs.pdb</code>,
-              <code>paths.pdb</code>, <code>CPprop.txt</code>
+              <code>paths.pdb</code>, <code>CPprop.txt</code>, <code>output.txt</code>,
+              <code>func1/func2.cub</code>, <code>dg_inter/dg_intra/dg/sl2r.cub</code>
             </p>
             <div id="drop-zone">
               <p data-i18n="file.dnd">ここにドラッグ＆ドロップ</p>
@@ -45,10 +46,10 @@
               <label class="file-label">
                 <span data-i18n="file.pickFiles">ファイルを選択</span>
                 <input id="file-input" type="file" multiple
-                  accept=".pdb,.txt" hidden />
+                  accept=".pdb,.txt,.cub,.cube" hidden />
               </label>
             </div>
-            <ul id="file-status"></ul>
+            <div id="file-status"></div>
             <button id="load-sample" class="file-label" style="border:none;cursor:pointer" data-i18n="file.loadSample">
               サンプルデータを読み込む
             </button>
@@ -94,6 +95,43 @@
                 <button id="mw-run-aim" data-i18n="mw.runAim">AIM 解析を実行</button>
                 <button id="mw-run-nci" data-i18n="mw.runNci">NCI/RDG を実行</button>
               </div>
+
+              <h4 data-i18n="mw.igmhHeading" style="margin:10px 0 4px">IGMH 解析</h4>
+              <p class="hint" data-i18n="mw.igmhHint" style="margin:2px 0 6px">
+                フラグメントを原子番号で指定（Multiwfn 書式、例 1-79,140-163,204,205）。
+              </p>
+              <div class="pref-row">
+                <label data-i18n="mw.frag1">フラグメント 1</label>
+                <input type="text" id="mw-frag1" placeholder="1-79,140-163" style="flex:1;min-width:0" />
+              </div>
+              <div class="pref-row">
+                <label data-i18n="mw.frag2">フラグメント 2</label>
+                <input type="text" id="mw-frag2" placeholder="80-139,164-203" style="flex:1;min-width:0" />
+              </div>
+              <div class="pref-row">
+                <label data-i18n="mw.igmhGrid">IGMH グリッド品質</label>
+                <select id="mw-igmh-grid">
+                  <option value="1" data-i18n="mw.gridLow">Low</option>
+                  <option value="2" selected data-i18n="mw.gridMed">Medium</option>
+                  <option value="3" data-i18n="mw.gridHigh">High</option>
+                </select>
+              </div>
+              <div class="pref-row">
+                <label data-i18n="mw.igmhContribGrid">寄与率計算グリッド</label>
+                <select id="mw-igmh-contrib-grid">
+                  <option value="1" selected data-i18n="mw.contribMed">Medium（radial=30, angular=110, Cost 1.0x）</option>
+                  <option value="2" data-i18n="mw.contribHigh">High（radial=40, angular=170, Cost 2.1x）</option>
+                  <option value="3" data-i18n="mw.contribUltra">Ultrafine（radial=60, angular=302, Cost 5.5x）</option>
+                  <option value="4" data-i18n="mw.contribPerfect">Perfect（radial=75, angular=434, Cost 9.9x）</option>
+                </select>
+              </div>
+              <p class="hint" data-i18n="mw.igmhContribNote" style="margin:0 0 6px">
+                ※ 非共有結合性相互作用の寄与率（atmdg.txt / IBSIW.txt / atmdg.pdb）を算出します。Medium で十分な精度です（Multiwfn のオプション 1 Low は精度不足のため非推奨）。
+              </p>
+              <div class="export-buttons">
+                <button id="mw-run-igmh" data-i18n="mw.runIgmh">IGMH を実行</button>
+              </div>
+
               <div id="mw-status" class="hint" style="margin:6px 0 2px"></div>
               <pre id="mw-log"></pre>
 
@@ -115,6 +153,10 @@
             <h3 data-i18n="layers.heading">レイヤー表示</h3>
             <label><input type="checkbox" id="toggle-mol" checked /> <span data-i18n="layers.mol">分子構造 (mol.pdb)</span></label>
             <label><input type="checkbox" id="toggle-paths" checked /> <span data-i18n="layers.paths">密度パス (paths.pdb)</span></label>
+            <label><input type="checkbox" id="toggle-atomnum" /> <span data-i18n="layers.atomNumbers">原子番号を重ねて表示</span></label>
+            <p class="hint" data-i18n="layers.atomNumbersHint" style="margin:2px 0 0">
+              ※ 番号は mol.pdb / atmdg.pdb の原子シリアル（Multiwfn の原子番号）です。
+            </p>
             <hr />
             <h4 data-i18n="layers.cpHeading">臨界点 (Critical Points)</h4>
             <label><input type="checkbox" id="toggle-ncp" checked /> <span class="swatch ncp"></span> <span data-i18n="layers.ncpOpt">(3,-3) 原子核 Nuclear</span></label>
@@ -199,6 +241,121 @@
                 </p>
               </div>
             </div>
+            <hr />
+            <h4 data-i18n="layers.igmhHeading">IGMH 等値面（δg）</h4>
+            <p class="hint" data-i18n="layers.igmhHint" style="margin:2px 0 6px">
+              IGMH 計算後に表示できます。面に使う δg と等値（δg の値）を選び「生成 / 更新」。
+            </p>
+            <div class="pref-row">
+              <label data-i18n="layers.igmhQuantity">面に使う量</label>
+              <select id="igmh-quantity">
+                <option value="dg_inter" selected>δg_inter（分子間）</option>
+                <option value="dg_intra">δg_intra（分子内）</option>
+                <option value="dg">δg（全体）</option>
+              </select>
+            </div>
+            <div class="pref-row">
+              <label data-i18n="layers.igmhIso">δg 等値</label>
+              <input type="number" id="igmh-iso" step="0.05" value="0.3" style="width:70px" />
+            </div>
+            <div class="pref-row">
+              <label data-i18n="layers.colorScale">色スケール min/max</label>
+              <span>
+                <input type="number" id="igmh-cmin" step="any" value="-0.04" style="width:64px" />
+                <input type="number" id="igmh-cmax" step="any" value="0.04" style="width:64px" />
+              </span>
+            </div>
+            <div class="pref-row">
+              <label data-i18n="layers.opacity">不透明度</label>
+              <input type="range" id="igmh-opacity" min="0.1" max="1" step="0.05" value="0.9" />
+            </div>
+            <div class="pref-row">
+              <label data-i18n="layers.resolution">解像度（間引き）</label>
+              <select id="igmh-step">
+                <option value="1" data-i18n="layers.resFine">1（最高精細・重い）</option>
+                <option value="2" selected data-i18n="layers.resStd">2（標準）</option>
+                <option value="3" data-i18n="layers.resCoarse">3（粗い・軽い）</option>
+              </select>
+            </div>
+            <button id="igmh-build" class="file-label" style="border:none;cursor:pointer;width:100%" data-i18n="layers.igmhBuild">
+              IGMH 等値面を生成 / 更新
+            </button>
+            <p class="hint" id="igmh-status" style="margin:4px 0 0"></p>
+            <hr />
+            <h4 data-i18n="layers.contribHeading">IGMH 非共有結合性相互作用の寄与率</h4>
+            <p class="hint" data-i18n="layers.contribHint" style="margin:2px 0 6px">
+              IGMH 実行後に atmdg.txt / IBSIW.txt から各原子・原子ペアの δg 寄与率を集計します。
+            </p>
+            <div class="pref-row">
+              <label data-i18n="layers.contribSource">指標</label>
+              <select id="contrib-source">
+                <option value="atmdg" selected>δg（atmdg.txt）</option>
+                <option value="ibsiw">IBSIW（IBSIW.txt）</option>
+              </select>
+            </div>
+            <div class="pref-row">
+              <label data-i18n="layers.contribTopN">上位表示数</label>
+              <input type="number" id="contrib-topn" min="1" step="5" value="15" style="width:70px" />
+            </div>
+            <div id="contrib-tables"></div>
+            <div class="export-buttons">
+              <button id="contrib-csv" data-i18n="layers.contribCsv">全データを CSV で保存</button>
+            </div>
+            <p class="hint" id="contrib-status" style="margin:4px 0 0"></p>
+            <hr />
+            <h4 data-i18n="layers.atomColorHeading">原子を δg 寄与で色付け</h4>
+            <p class="hint" data-i18n="layers.atomColorHint" style="margin:2px 0 6px">
+              atmdg.pdb（なければ atmdg.txt）の原子別 δg 寄与で分子構造を色付けします。薄灰→橙→赤。
+            </p>
+            <label><input type="checkbox" id="atomcolor-on" /> <span data-i18n="layers.atomColorOn">δg で色付けする</span></label>
+            <div class="pref-row">
+              <label data-i18n="layers.atomColorMax">色スケール最大</label>
+              <span>
+                <input type="number" id="atomcolor-max" step="any" placeholder="auto" style="width:80px" />
+                <button id="atomcolor-auto" data-i18n="layers.atomColorAuto">自動</button>
+              </span>
+            </div>
+            <div id="atomcolor-bar" hidden style="margin:4px 0"></div>
+            <p class="hint" id="atomcolor-status" style="margin:4px 0 0"></p>
+            <hr />
+            <h4 data-i18n="layers.siteHeading">相互作用タイプ別の寄与率</h4>
+            <p class="hint" data-i18n="layers.siteHint" style="margin:2px 0 6px">
+              原子部位を定義し（例：芳香環A＝42-60）、部位ペアを相互作用タイプ（π-π, CH-π など）として
+              登録すると、該当する原子ペアの δg 寄与を合計して割合を算出します。
+            </p>
+            <div class="pref-row">
+              <label data-i18n="layers.siteName">部位名</label>
+              <input type="text" id="site-name" placeholder="芳香環A" style="flex:1;min-width:0" />
+            </div>
+            <div class="pref-row">
+              <label data-i18n="layers.siteAtoms">原子番号</label>
+              <input type="text" id="site-atoms" placeholder="42-60,70,72" style="flex:1;min-width:0" />
+            </div>
+            <div class="export-buttons">
+              <button id="site-add" data-i18n="layers.siteAdd">部位を追加</button>
+            </div>
+            <div id="site-list"></div>
+            <div class="pref-row" style="margin-top:6px">
+              <label data-i18n="layers.typeName">タイプ名</label>
+              <input type="text" id="type-name" placeholder="π-π" style="flex:1;min-width:0" />
+            </div>
+            <div class="pref-row">
+              <label data-i18n="layers.typeSiteA">部位 A</label>
+              <select id="type-site-a"></select>
+            </div>
+            <div class="pref-row">
+              <label data-i18n="layers.typeSiteB">部位 B</label>
+              <select id="type-site-b"></select>
+            </div>
+            <div class="export-buttons">
+              <button id="type-add" data-i18n="layers.typeAdd">相互作用タイプを追加</button>
+            </div>
+            <div id="type-list"></div>
+            <div id="type-results"></div>
+            <div class="export-buttons">
+              <button id="type-csv" data-i18n="layers.typeCsv">タイプ別寄与を CSV で保存</button>
+            </div>
+            <p class="hint" id="type-status" style="margin:4px 0 0"></p>
             <hr />
             <h4 data-i18n="layers.unitHeading">エネルギー密度の単位</h4>
             <div class="pref-row">
@@ -604,6 +761,10 @@
         <!-- CP groups -->
         <div id="groups-section">
           <h3 data-i18n="side.groups">CP グループ</h3>
+          <label style="display:block;margin:2px 0 6px">
+            <input type="checkbox" id="grouped-cp-visible" checked />
+            <span data-i18n="groups.showAll">グループ化した CP を表示</span>
+          </label>
           <p class="hint" data-i18n="groups.hint">
             グループを作成して「登録先」に選ぶと、ダブルクリックした CP が
             そのグループに登録されます（再ダブルクリックで解除）。

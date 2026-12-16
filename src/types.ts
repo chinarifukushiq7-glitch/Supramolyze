@@ -49,6 +49,11 @@ export interface PdbAtom {
   chain?: string;
   /** Residue sequence number (columns 23-26), used to segment paths. */
   resSeq?: number;
+  /** Occupancy (columns 55-60). In atmdg.pdb this is the atomic δg percentage. */
+  occupancy?: number;
+  /** Temperature factor / B-factor (columns 61-66). In atmdg.pdb this is the
+   *  atomic δg index × 10. */
+  beta?: number;
 }
 
 /** A bond/connection between two atom serials (from CONECT or inferred). */

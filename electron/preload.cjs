@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld("supramolyze", {
   runAIM: (opts) => ipcRenderer.invoke("mw:run-aim", opts),
   // Run NCI/RDG analysis. opts: { mwDir, fchkPath, grid: 1|2|3 }
   runNCI: (opts) => ipcRenderer.invoke("mw:run-nci", opts),
+  // Run IGMH analysis.
+  // opts: { mwDir, fchkPath, grid, contribGrid: 1|2|3|4, fragments: string[] }
+  runIGMH: (opts) => ipcRenderer.invoke("mw:run-igmh", opts),
   // Read a produced output file back as text. opts: { mwDir, name }
   readOutput: (opts) => ipcRenderer.invoke("mw:read-output", opts),
   // Pick a destination folder to save outputs into.

@@ -154,6 +154,45 @@ function registerMultiwfnIpc() {
     }
   });
 
+  // IGMH: run Multiwfn (no arg), feed fchk -> 20 -> 11 -> nFrag -> fragment
+  // atom-index strings -> surface grid -> post-processing menu:
+  //   2 (output.txt) -> 3 (cubes) -> 6 (evaluate contribution) -> contribGrid
+  //   -> y (write atmdg.pdb) -> 0 0 q.
+  // Produces output.txt, dg_inter/dg_intra/dg/sl2r.cub, atmdg.txt, IBSIW.txt,
+  // atmdg.pdb.
+  ipcMain.handle(
+    "mw:run-igmh",
+    async (_e, { mwDir, fchkPath, grid, contribGrid, fragments }) => {
+      try {
+        const base = path.basename(fchkPath);
+        const dest = path.join(mwDir, base);
+        if (path.resolve(fchkPath) !== path.resolve(dest)) fs.copyFileSync(fchkPath, dest);
+        const g = grid === 1 || grid === 3 ? String(grid) : "2";
+        // Contribution integration grid: 1 Medium (default) .. 4 Perfect.
+        const cg = [1, 2, 3, 4].includes(contribGrid) ? String(contribGrid) : "1";
+        const frags = (fragments || []).map((f) => String(f).trim()).filter(Boolean);
+        if (frags.length < 2) return { ok: false, error: "need at least 2 fragments" };
+        const IGMH = [
+          base, "20", "11", String(frags.length), ...frags,
+          g, "2", "3", "6", cg, "y", "0", "0", "q",
+        ];
+        mwLog(
+          `\n=== IGMH analysis (surface grid ${g}, contribution grid ${cg}, ` +
+            `${frags.length} fragments): ${base} ===\n`,
+        );
+        const r = await runMultiwfn(mwDir, [], IGMH);
+        // Cubes + scatter are the hard requirement; contribution files are
+        // treated as best-effort (surface still usable if 6 is unavailable).
+        const produced = ["output.txt", "dg_inter.cub", "dg_intra.cub", "dg.cub", "sl2r.cub"].every(
+          (n) => fs.existsSync(path.join(mwDir, n)),
+        );
+        return produced ? { ok: true } : { ok: false, error: r.error ?? `code ${r.code}` };
+      } catch (e) {
+        return { ok: false, error: String(e) };
+      }
+    },
+  );
+
   // NCI/RDG: run Multiwfn (no arg), feed the fchk path then 20 -> 1 -> grid ->
   // 2 (output.txt) -> 3 (cubes) -> 0 0 q. Produces output.txt, func1/func2.cub.
   ipcMain.handle("mw:run-nci", async (_e, { mwDir, fchkPath, grid }) => {

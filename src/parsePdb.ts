@@ -92,6 +92,10 @@ function parseAtomLine(line: string): PdbAtom | null {
   let x = parseFloat(xStr);
   let y = parseFloat(yStr);
   let z = parseFloat(zStr);
+  // Occupancy (55-60) / tempFactor (61-66). In atmdg.pdb these carry the
+  // atomic δg percentage and δg index ×10 respectively.
+  const occ = parseFloat(line.slice(54, 60).trim());
+  const beta = parseFloat(line.slice(60, 66).trim());
   let element = line.slice(76, 78).trim();
 
   if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) {
@@ -122,6 +126,8 @@ function parseAtomLine(line: string): PdbAtom | null {
     z,
     chain,
     resSeq: Number.isNaN(resSeqNum) ? undefined : resSeqNum,
+    occupancy: Number.isNaN(occ) ? undefined : occ,
+    beta: Number.isNaN(beta) ? undefined : beta,
   };
 }
 

@@ -3,6 +3,49 @@
 All notable changes to Supramolyze are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-01
+Zenodo version DOI: (to be added after release) (concept DOI: 10.5281/zenodo.24723693).
+
+### Added
+- Multiwfn IGMH analysis from the app (desktop/Windows): define two fragments by
+  atom indices (Multiwfn format), choose grid quality, and run. Loads the scatter
+  (output.txt) and the three δg cubes plus sl2r.cub into memory.
+- IGMH iso-surface section in the Layers tab: switch which δg cube is used as the
+  surface (δg_inter / δg_intra / δg, default δg_inter), coloured by sign(λ₂)ρ
+  (sl2r.cub), with its own iso-value, colour scale, opacity and resolution. NCI
+  and IGMH share one surface slot (one shown at a time).
+- Non-covalent interaction contribution quantification: the IGMH run now also
+  evaluates the per-atom/atomic-pair δg contribution (Multiwfn IBSIW), producing
+  atmdg.txt, IBSIW.txt and atmdg.pdb. A separate contribution-grid selector
+  (Medium / High / Ultrafine / Perfect, default Medium) controls its accuracy.
+- IGMH contribution panel (Layers tab): parses atmdg.txt / IBSIW.txt and shows
+  ranked per-atom (per fragment) and atomic-pair δg / IBSIW contributions with
+  percentages; switch index (δg / IBSIW), choose how many top rows to show, and
+  export the full data as CSV.
+- Colour atoms by δg contribution (Layers tab): colours the 3D molecule by the
+  per-atom δg contribution read from atmdg.pdb (Occupancy column) or, as a
+  fallback, atmdg.txt. Pale-grey → orange → red scale with an auto/manual max
+  and a colour bar. atmdg.pdb now also reads PDB occupancy/B-factor columns.
+- Contribution by interaction type (Layers tab): define named atom sites
+  (e.g. "RingA = 42-60") and register site pairs as interaction types
+  (π–π, CH–π, …); the app sums the δg of every atomic pair linking the two
+  sites to give each type's value and its share of the inter-fragment total,
+  with CSV export. This is an exact re-summation of Multiwfn's pair δg values,
+  so no additional approximation is introduced.
+- Drag & drop of a complete existing output set: dropped IGMH cubes
+  (dg_inter/dg_intra/dg/sl2r.cub) and contribution files (atmdg.txt, IBSIW.txt,
+  atmdg.pdb) are now routed correctly alongside AIM and NCI files.
+- Loaded-file status is now grouped by analysis type (AIM / NCI / IGMH), each
+  group flagged loaded / partial / empty.
+- Overlay atom numbers (Layers tab): a toggle draws each atom's index
+  (mol.pdb / atmdg.pdb serial = Multiwfn atom number) over the 3D structure.
+- Grouped-CP master visibility: a checkbox in the CP-groups panel shows or hides
+  all grouped CPs at once, independent of the per-kind layer toggles.
+
+### Changed
+- New file tab IGMH section: the "iso-surface quantity" dropdown is replaced by an
+  IGMH grid-quality selector; the surface quantity is now chosen in the Layers tab.
+
 ## [1.1.0] - 2026-12-15
 Zenodo version DOI: 10.5281/zenodo.25242288 (concept DOI: 10.5281/zenodo.24723693).
 
